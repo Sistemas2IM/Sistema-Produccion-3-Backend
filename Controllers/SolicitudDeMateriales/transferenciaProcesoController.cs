@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using System.Globalization;
+using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.DotNet.Scaffolding.Shared.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -43,22 +44,146 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
 
         // GET api/<transferenciaProcesoController>/5
         [HttpGet("get/{id}")]
-        public async Task<ActionResult<transferenciaProcesoDto>> GettransferenciaaOf(int id)
+        public async Task<ActionResult<TransferenciaPesajeDto>> GettransferenciaaOf(int id)
         {
-            var transferenciaProceso = await _context.transferenciaProceso
-                .Include(t => t.idOrigenNavigation)
-                    .ThenInclude(p => p.idTableroNavigation)
-                .Include(t => t.recibidoPorNavigation)
-                .Include(t => t.enviadoPorNavigation)
-                .FirstOrDefaultAsync(t => t.idTransferencia == id);
-            var transferenciaProcesoDto = _mapper.Map<transferenciaProcesoDto>(transferenciaProceso);
+            var transferenciaProcesoDto = await ProyectarTransferenciaPesaje(_context.transferenciaProceso
+                    .Where(t => t.idTransferencia == id))
+                .FirstOrDefaultAsync();
 
             if (transferenciaProcesoDto == null)
             {
                 return NotFound($"No se encontro la etiqueta con id {id}");
             }
 
+            var transferencias = new List<TransferenciaPesajeDto> { transferenciaProcesoDto };
+            await AgregarMaterial(transferencias);
+
+            var tarimas = await ObtenerTarimasPorTransferencia(transferencias.Select(t => (t.idTransferencia, t.idLote)).ToList());
+            transferenciaProcesoDto.tarimas = _mapper.Map<List<PesajeTarimaDto>>(tarimas[id]);
+            transferenciaProcesoDto.tarimasPesadas = transferenciaProcesoDto.tarimas.Count;
+
             return Ok(transferenciaProcesoDto);
+        }
+
+        // GET api/transferenciaProceso/get/transferenciasProcesos/pendientes
+        [HttpGet("get/transferenciasProcesos/pendientes")]
+        public async Task<ActionResult<IEnumerable<TransferenciaPesajeDto>>> GetTransferenciasPendientes()
+        {
+            var transferencias = await ProyectarTransferenciaPesaje(_context.transferenciaProceso
+                    .Where(t => t.estado == "Pendiente"))
+                .OrderByDescending(t => t.idTransferencia)
+                .ToListAsync();
+
+            await AgregarMaterial(transferencias);
+
+            // El listado solo lleva el conteo; el detalle de tarimas queda en get/{id}
+            var tarimas = await ObtenerTarimasPorTransferencia(transferencias.Select(t => (t.idTransferencia, t.idLote)).ToList());
+            foreach (var transferencia in transferencias)
+            {
+                transferencia.tarimasPesadas = tarimas[transferencia.idTransferencia].Count;
+            }
+
+            return Ok(transferencias);
+        }
+
+        // Omite los campos que se llenan al confirmar la recepción (fechaRecepcion, recibidoPor, cantidadConfirmada)
+        private IQueryable<TransferenciaPesajeDto> ProyectarTransferenciaPesaje(IQueryable<transferenciaProceso> transferencias)
+        {
+            return transferencias
+                .AsNoTracking()
+                .Select(t => new TransferenciaPesajeDto
+                {
+                    idTransferencia = t.idTransferencia,
+                    idLote = t.idLote,
+                    codLote = t.idLoteNavigation.codLote,
+                    unidadDeMedida = t.unidadDeMedida,
+                    // unidadDeMedida se guarda como texto ("Pliegos"); se acepta también el idUnidad
+                    nombreUnidadDeMedida = _context.unidadesMedida
+                        .Where(u => u.nombre == t.unidadDeMedida || u.idUnidad.ToString() == t.unidadDeMedida)
+                        .Select(u => u.nombre)
+                        .FirstOrDefault() ?? t.unidadDeMedida,
+                    tipo = t.tipo,
+                    estado = t.estado,
+                    idOrigen = t.idOrigen,
+                    nombreTablero = t.idOrigenNavigation.idTableroNavigation.nombreTablero,
+                    fechaEnvio = t.fechaEnvio,
+                    enviadoPor = t.enviadoPor,
+                    nombreEnviadoPor = t.enviadoPorNavigation.nombres + " " + t.enviadoPorNavigation.apellidos,
+                    cantidadEnviada = t.cantidadEnviada,
+                    idDestino = t.idDestino,
+                    nombreTableroDestino = t.idDestinoNavigation.idTableroNavigation.nombreTablero,
+                    idMaquina = t.idDestinoNavigation.idTableroNavigation.idMaquina,
+                    maquina = t.idDestinoNavigation.idTableroNavigation.idMaquinaNavigation.nombreMaquina,
+                    observaciones = t.observaciones,
+                    idProduccion = t.idProduccion,
+                    areaOrigen = t.areaOrigen,
+                    nombreAreaOrigen = t.areaOrigenNavigation.nombreArea,
+                    areaDestino = t.areaDestino,
+                    nombreAreaDestino = t.areaDestinoNavigation.nombreArea,
+                    oFDestino = t.oFDestino,
+                    cliente = t.oFDestinoNavigation.clienteOf,
+                    producto = t.oFDestinoNavigation.productoOf,
+                    idSolicitudOrigen = t.idSolicitudOrigen,
+                    idMaterialSAP = t.idMaterialSAP,
+                    materialDescripcion = t.materialDescripcion,
+                    tipoComponente = t.tipoComponente,
+                    nombreTipoComponente = t.tipoComponenteNavigation.descripcion,
+                    idPreliminar = t.idPreliminar,
+                    idMotivoFinalizacion = t.idMotivoFinalizacion,
+                    nombreMotivoFinalizacion = t.idMotivoFinalizacionNavigation.nombre,
+                    comentarioFinalizacion = t.comentarioFinalizacion,
+                    lote = t.idLote == null ? null : new LoteTransferenciaDto
+                    {
+                        largo = t.idLoteNavigation.largo,
+                        ancho = t.idLoteNavigation.ancho,
+                        cantidadPliegos = t.idLoteNavigation.cantidadPliegos
+                    }
+                });
+        }
+
+        // idMaterialSAP no tiene relación en el modelo y material.idMaterial usa otra intercalación
+        // (SQL_Latin1_General_CP1_CI_AS), por eso se consulta aparte forzando la de la base
+        private async Task AgregarMaterial(List<TransferenciaPesajeDto> transferencias)
+        {
+            var idsMaterial = transferencias
+                .Where(t => !string.IsNullOrWhiteSpace(t.idMaterialSAP))
+                .Select(t => t.idMaterialSAP!)
+                .Distinct()
+                .ToList();
+
+            if (idsMaterial.Count == 0)
+            {
+                return;
+            }
+
+            var materiales = await _context.material
+                .AsNoTracking()
+                .Where(m => idsMaterial.Contains(EF.Functions.Collate(m.idMaterial, "Modern_Spanish_CI_AS")))
+                .Select(m => new { m.idMaterial, m.nombreMaterial, m.tipoMaterial, m.marca, m.calibre, m.gramaje })
+                .ToListAsync();
+
+            var materialPorId = materiales
+                .GroupBy(m => m.idMaterial, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var transferencia in transferencias)
+            {
+                if (transferencia.idMaterialSAP == null || !materialPorId.TryGetValue(transferencia.idMaterialSAP, out var material))
+                {
+                    continue;
+                }
+
+                transferencia.material = new MaterialTransferenciaDto
+                {
+                    nombreMaterial = material.nombreMaterial,
+                    tipo = material.tipoMaterial,
+                    marca = material.marca,
+                    calibre = material.calibre,
+                    gramaje = decimal.TryParse(material.gramaje, NumberStyles.Number, CultureInfo.InvariantCulture, out var gramaje)
+                        ? gramaje
+                        : null
+                };
+            }
         }
 
         [HttpGet("get/transferenciasProcesos/pendientesOf/{of}")]
@@ -141,9 +266,20 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
         // y las pesadas del mismo lote que todavía no se han transferido
         private async Task AgregarTarimasPesadas(List<transferenciaProcesoDto> transferencias)
         {
+            var tarimas = await ObtenerTarimasPorTransferencia(transferencias.Select(t => (t.idTransferencia, t.idLote)).ToList());
+
+            foreach (var transferencia in transferencias)
+            {
+                transferencia.tarimas = _mapper.Map<List<PesajeTarimaDto>>(tarimas[transferencia.idTransferencia]);
+                transferencia.tarimasPesadas = transferencia.tarimas.Count;
+            }
+        }
+
+        private async Task<Dictionary<int, List<pesajeTarima>>> ObtenerTarimasPorTransferencia(List<(int idTransferencia, int? idLote)> transferencias)
+        {
             if (transferencias.Count == 0)
             {
-                return;
+                return new Dictionary<int, List<pesajeTarima>>();
             }
 
             var idsTransferencia = transferencias.Select(t => t.idTransferencia).ToList();
@@ -157,16 +293,12 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
                 .OrderBy(p => p.correlativo)
                 .ToListAsync();
 
-            foreach (var transferencia in transferencias)
-            {
-                var tarimasTransferencia = tarimas
-                    .Where(p => p.idTransferencia == transferencia.idTransferencia
-                        || (p.idTransferencia == null && p.idLote == transferencia.idLote))
-                    .ToList();
-
-                transferencia.tarimas = _mapper.Map<List<PesajeTarimaDto>>(tarimasTransferencia);
-                transferencia.tarimasPesadas = transferencia.tarimas.Count;
-            }
+            return transferencias.ToDictionary(
+                t => t.idTransferencia,
+                t => tarimas
+                    .Where(p => p.idTransferencia == t.idTransferencia
+                        || (p.idTransferencia == null && p.idLote == t.idLote))
+                    .ToList());
         }
 
         [HttpGet("get/transferenciasProcesos/enviadas/{id_origen}")]
