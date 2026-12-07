@@ -20,7 +20,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
         private const string EstadoPesada = "Pesada";
 
         private static readonly string[] TiposUnidad = { "Tarima", "Bobina", "Paquete" };
-        private static readonly string[] EstadosLotePesable = { "Pendiente", "Transferencia Parcial" };
+        private static readonly string[] EstadosTransferenciaPesable = { "Pendiente", "Parcial" };
 
         private const string EstadoEntregada = "Entregada";
         private const string EstadoLoteTransferido = "Transferido";
@@ -95,9 +95,21 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
             {
                 return NotFound(new { mensaje = $"No se encontró el lote con el id {idLote}" });
             }
-            if (!EstadosLotePesable.Any(e => string.Equals(e, lote.estado?.Trim(), StringComparison.OrdinalIgnoreCase)))
+            // Se valida contra la transferencia de material más reciente del lote, no contra el estado del lote
+            var transferencia = await _context.transferenciaProceso
+                .AsNoTracking()
+                .Where(t => t.idLote == idLote && t.tipo == TipoTransferenciaMaterial)
+                .OrderByDescending(t => t.idTransferencia)
+                .Select(t => new { t.idTransferencia, t.estado })
+                .FirstOrDefaultAsync();
+
+            if (transferencia == null)
             {
-                return Conflict(new { mensaje = $"El lote está en estado '{lote.estado}', solo se puede pesar en Pendiente o Transferencia Parcial" });
+                return Conflict(new { mensaje = "El lote no tiene transferencias, no se puede pesar" });
+            }
+            if (!EstadosTransferenciaPesable.Any(e => string.Equals(e, transferencia.estado?.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                return Conflict(new { mensaje = $"La transferencia {transferencia.idTransferencia} del lote está en estado '{transferencia.estado}', solo se puede pesar en Pendiente o Parcial" });
             }
 
             var tieneFinalizadas = await _context.pesajeTarima
