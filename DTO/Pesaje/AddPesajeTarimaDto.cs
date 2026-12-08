@@ -2,6 +2,12 @@ namespace Sistema_Produccion_3_Backend.DTO.Pesaje
 {
     public class AddPesajeTarimaDto
     {
+        // Operador que pesa (el que desbloqueó la pantalla con PIN)
+        public string? user { get; set; }
+
+        // Transferencia que se está pesando; un lote puede tener varias (una por OF)
+        public int? idTransferencia { get; set; }
+
         public string? tipoUnidad { get; set; }
 
         public decimal pesoBruto { get; set; }

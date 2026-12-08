@@ -1,20 +1,15 @@
 using System.Data;
-using System.Security.Claims;
-using AutoMapper;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Sistema_Produccion_3_Backend.DTO.Pesaje;
-using Sistema_Produccion_3_Backend.DTO.SolicitudDeMateriales.TransferenciaProceso;
 using Sistema_Produccion_3_Backend.Models;
 
 namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
 {
+    // Sin [Authorize]: igual que las consultas, queda protegido por el apiKey y el operador llega en el cuerpo
     [Route("api/pesaje")]
     [ApiController]
-    [Authorize]
     public class pesajeTarimaController : ControllerBase
     {
         private const string EstadoPesada = "Pesada";
@@ -23,31 +18,29 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
         private static readonly string[] EstadosTransferenciaPesable = { "Pendiente", "Parcial" };
 
         private const string EstadoEntregada = "Entregada";
-        private const string EstadoLoteTransferido = "Transferido";
 
-        // Valores con los que se crean hoy las transferencias de material de un lote hacia impresión
         private const string TipoTransferenciaMaterial = "Material";
-        private const string EstadoTransferenciaPendiente = "Pendiente";
-        private const string UnidadPliegos = "Pliegos";
-        private const int AreaOrigenLote = 5;
+        private const string EstadoTransferenciaEntregado = "Entregado";
 
         private readonly base_nuevaContext _context;
-        private readonly IMapper _mapper;
 
-        public pesajeTarimaController(base_nuevaContext context, IMapper mapper)
+        public pesajeTarimaController(base_nuevaContext context)
         {
             _context = context;
-            _mapper = mapper;
         }
 
         // POST api/pesaje/lotes/5/tarimas
         [HttpPost("lotes/{idLote}/tarimas")]
         public async Task<ActionResult<PesajeTarimaRegistradaDto>> PostTarima(int idLote, AddPesajeTarimaDto dto)
         {
-            var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrWhiteSpace(usuario))
+            var usuario = await ObtenerUsuarioActivoAsync(dto.user);
+            if (usuario == null)
             {
-                return Unauthorized(new { mensaje = "No se pudo identificar al usuario del token" });
+                return BadRequest(new { mensaje = "user no existe o está inactivo" });
+            }
+            if (dto.idTransferencia is not int idTransferencia)
+            {
+                return BadRequest(new { mensaje = "idTransferencia es requerido" });
             }
 
             var tipoUnidad = TiposUnidad.FirstOrDefault(t => string.Equals(t, dto.tipoUnidad?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -95,28 +88,16 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
             {
                 return NotFound(new { mensaje = $"No se encontró el lote con el id {idLote}" });
             }
-            // Se valida contra la transferencia de material más reciente del lote, no contra el estado del lote
-            var transferencia = await _context.transferenciaProceso
-                .AsNoTracking()
-                .Where(t => t.idLote == idLote && t.tipo == TipoTransferenciaMaterial)
-                .OrderByDescending(t => t.idTransferencia)
-                .Select(t => new { t.idTransferencia, t.estado })
-                .FirstOrDefaultAsync();
+            // Se valida contra la transferencia que se está pesando, no contra el estado del lote
+            var transferencia = await ObtenerTransferenciaDelLoteAsync(idLote, idTransferencia);
 
             if (transferencia == null)
             {
-                return Conflict(new { mensaje = "El lote no tiene transferencias, no se puede pesar" });
+                return NotFound(new { mensaje = $"La transferencia {idTransferencia} no existe o no es una transferencia de material del lote {idLote}" });
             }
-            if (!EstadosTransferenciaPesable.Any(e => string.Equals(e, transferencia.estado?.Trim(), StringComparison.OrdinalIgnoreCase)))
+            if (!EsTransferenciaPesable(transferencia))
             {
-                return Conflict(new { mensaje = $"La transferencia {transferencia.idTransferencia} del lote está en estado '{transferencia.estado}', solo se puede pesar en Pendiente o Parcial" });
-            }
-
-            var tieneFinalizadas = await _context.pesajeTarima
-                .AnyAsync(p => p.idLote == idLote && !p.cancelado && (p.idTransferencia != null || p.estado != EstadoPesada));
-            if (tieneFinalizadas)
-            {
-                return Conflict(new { mensaje = "El lote ya tiene tarimas finalizadas" });
+                return Conflict(new { mensaje = $"La transferencia {idTransferencia} está en estado '{transferencia.estado}', solo se puede pesar en Pendiente o Parcial" });
             }
 
             // Incluye canceladas para que un correlativo/viñeta nunca se reutilice
@@ -142,6 +123,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
                 fechaPesaje = DateTime.Now,
                 idBascula = string.IsNullOrWhiteSpace(dto.idBascula) ? null : dto.idBascula.Trim(),
                 estado = EstadoPesada,
+                // Se liga desde el pesaje para que al finalizar no se mezclen tarimas de otra OF del mismo lote
+                idTransferencia = idTransferencia,
                 cancelado = false
             };
 
@@ -169,20 +152,24 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
 
         // POST api/pesaje/lotes/5/finalizar
         [HttpPost("lotes/{idLote}/finalizar")]
-        public async Task<ActionResult<PesajeFinalizadoDto>> FinalizarLote(int idLote, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] FinalizarPesajeLoteDto? dto)
+        public async Task<ActionResult<PesajeFinalizadoDto>> FinalizarLote(int idLote, FinalizarPesajeLoteDto dto)
         {
-            var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrWhiteSpace(usuario))
+            var usuario = await ObtenerUsuarioActivoAsync(dto.user);
+            if (usuario == null)
             {
-                return Unauthorized(new { mensaje = "No se pudo identificar al usuario del token" });
+                return BadRequest(new { mensaje = "user no existe o está inactivo" });
+            }
+            if (dto.idTransferencia is not int idTransferencia)
+            {
+                return BadRequest(new { mensaje = "idTransferencia es requerido" });
             }
 
-            if (dto?.idMotivoFinalizacion is int idMotivo
+            if (dto.idMotivoFinalizacion is int idMotivo
                 && !await _context.motivoConciliacion.AnyAsync(m => m.idMotivo == idMotivo))
             {
                 return BadRequest(new { mensaje = $"El motivo de finalización {idMotivo} no existe" });
             }
-            if (dto?.comentarioFinalizacion?.Trim().Length > 500)
+            if (dto.comentarioFinalizacion?.Trim().Length > 500)
             {
                 return BadRequest(new { mensaje = "comentarioFinalizacion no puede exceder 500 caracteres" });
             }
@@ -190,80 +177,47 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
 
             // Mismo bloqueo que al registrar tarimas: no se puede pesar mientras se finaliza el lote
-            var lote = await _context.lotePliego
+            var loteExiste = await _context.lotePliego
                 .FromSqlInterpolated($"SELECT * FROM lotePliego WITH (UPDLOCK, HOLDLOCK) WHERE idLote = {idLote}")
-                .Include(l => l.idSolicitudNavigation)
-                .FirstOrDefaultAsync();
+                .AsNoTracking()
+                .AnyAsync();
 
-            if (lote == null)
+            if (!loteExiste)
             {
                 return NotFound(new { mensaje = $"No se encontró el lote con el id {idLote}" });
             }
 
+            // El lote ya se transfirió desde el frontend; el pesaje solo cierra esa transferencia, no crea otra ni toca el lote
+            var transferencia = await ObtenerTransferenciaDelLoteAsync(idLote, idTransferencia);
+
+            if (transferencia == null)
+            {
+                return NotFound(new { mensaje = $"La transferencia {idTransferencia} no existe o no es una transferencia de material del lote {idLote}" });
+            }
+            if (!EsTransferenciaPesable(transferencia))
+            {
+                return Conflict(new { mensaje = $"La transferencia {idTransferencia} está en estado '{transferencia.estado}', solo se puede finalizar en Pendiente o Parcial" });
+            }
+
+            // Solo las tarimas pesadas para esta transferencia
             var tarimas = await _context.pesajeTarima
-                .Where(p => p.idLote == idLote && !p.cancelado)
+                .Where(p => p.idTransferencia == idTransferencia && !p.cancelado && p.estado == EstadoPesada)
                 .ToListAsync();
 
-            if (tarimas.Any(p => p.idTransferencia != null || p.estado != EstadoPesada))
-            {
-                return Conflict(new { mensaje = "El lote ya tiene tarimas finalizadas" });
-            }
             if (tarimas.Count == 0)
             {
-                return Conflict(new { mensaje = "El lote no tiene tarimas pesadas" });
+                return Conflict(new { mensaje = $"La transferencia {idTransferencia} no tiene tarimas pesadas" });
             }
 
-            var of = await PesajeLoteHelper.ObtenerOfAsync(_context, lote);
-            if (of == null)
-            {
-                return Conflict(new { mensaje = "No se pudo determinar la OF del lote" });
-            }
-
-            var procesoImpresion = await _context.procesoOf
-                .Where(p => p.oF == of && p.tipoMaquinaSAP == PesajeLoteHelper.TipoMaquinaImpresion)
-                .OrderBy(p => p.secuencia ?? int.MaxValue)
-                .ThenBy(p => p.idProceso)
-                .Select(p => new { p.idProceso, p.idTableroNavigation.idArea })
-                .FirstOrDefaultAsync();
-
-            if (procesoImpresion == null)
-            {
-                return Conflict(new { mensaje = $"La OF {of} no tiene proceso de impresión" });
-            }
-
-            // Misma creación que POST api/transferenciaProceso/post (AddTransferenciaProcesoDto + AutoMapper)
-            var transferencia = _mapper.Map<transferenciaProceso>(new AddTransferenciaProcesoDto
-            {
-                idLote = lote.idLote,
-                tipo = TipoTransferenciaMaterial,
-                estado = EstadoTransferenciaPendiente,
-                unidadDeMedida = UnidadPliegos,
-                fechaEnvio = DateTime.Now,
-                enviadoPor = usuario,
-                cantidadEnviada = lote.cantidadPendiente ?? lote.cantidadPliegos,
-                idDestino = procesoImpresion.idProceso,
-                areaOrigen = AreaOrigenLote,
-                areaDestino = procesoImpresion.idArea,
-                oFDestino = of,
-                idSolicitudOrigen = lote.idSolicitud,
-                idMaterialSAP = lote.idMaterialSAP,
-                materialDescripcion = lote.idSolicitudNavigation?.materialDescripcion
-            });
-            transferencia.idMotivoFinalizacion = dto?.idMotivoFinalizacion;
-            transferencia.comentarioFinalizacion = string.IsNullOrWhiteSpace(dto?.comentarioFinalizacion)
+            transferencia.estado = EstadoTransferenciaEntregado;
+            transferencia.idMotivoFinalizacion = dto.idMotivoFinalizacion;
+            transferencia.comentarioFinalizacion = string.IsNullOrWhiteSpace(dto.comentarioFinalizacion)
                 ? null
                 : dto.comentarioFinalizacion.Trim();
-
-            _context.transferenciaProceso.Add(transferencia);
-
-            lote.peso = tarimas.Sum(p => p.pesoNeto);
-            lote.estado = EstadoLoteTransferido;
-            lote.cantidadPendiente = 0;
 
             foreach (var tarima in tarimas)
             {
                 tarima.estado = EstadoEntregada;
-                tarima.idTransferenciaNavigation = transferencia;
             }
 
             await _context.SaveChangesAsync();
@@ -280,9 +234,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
         [HttpDelete("tarimas/{idPesaje}")]
         public async Task<IActionResult> CancelarTarima(int idPesaje)
         {
-            // Update condicional: si la tarima se transfiere entre la validación y el guardado, no se cancela
+            // Update condicional: si la transferencia se finaliza entre la validación y el guardado, no se cancela.
+            // La tarima ya viene ligada a su transferencia desde el pesaje; lo que la cierra es pasar a Entregada.
             var filas = await _context.pesajeTarima
-                .Where(p => p.idPesaje == idPesaje && !p.cancelado && p.estado == EstadoPesada && p.idTransferencia == null)
+                .Where(p => p.idPesaje == idPesaje && !p.cancelado && p.estado == EstadoPesada)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.cancelado, true));
 
             if (filas > 0)
@@ -301,6 +256,36 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
             }
 
             return Conflict(new { mensaje = "La tarima ya fue transferida o el lote se finalizó, no se puede cancelar" });
+        }
+
+        // La transferencia indicada, solo si es de material y pertenece al lote
+        private Task<transferenciaProceso?> ObtenerTransferenciaDelLoteAsync(int idLote, int idTransferencia)
+        {
+            return _context.transferenciaProceso
+                .FirstOrDefaultAsync(t => t.idTransferencia == idTransferencia
+                    && t.idLote == idLote
+                    && t.tipo == TipoTransferenciaMaterial);
+        }
+
+        private static bool EsTransferenciaPesable(transferenciaProceso transferencia)
+        {
+            return EstadosTransferenciaPesable.Any(e => string.Equals(e, transferencia.estado?.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Devuelve el user tal como está en la base si existe y está activo; si no, null
+        private async Task<string?> ObtenerUsuarioActivoAsync(string? user)
+        {
+            var valor = user?.Trim();
+            if (string.IsNullOrEmpty(valor))
+            {
+                return null;
+            }
+
+            return await _context.usuario
+                .AsNoTracking()
+                .Where(u => u.user == valor && u.status == true)
+                .Select(u => u.user)
+                .FirstOrDefaultAsync();
         }
     }
 }
