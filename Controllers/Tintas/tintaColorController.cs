@@ -73,10 +73,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 return BadRequest(new { mensaje = error });
             }
 
-            var usuario = await ObtenerUsuarioActivoAsync(dto.usuario);
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
             if (usuario == null)
             {
-                return BadRequest(new { mensaje = "usuario no existe o está inactivo" });
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
             }
 
             var codigo = dto.codigo!.Trim();
@@ -122,10 +122,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 return BadRequest(new { mensaje = "activo es requerido" });
             }
 
-            var usuario = await ObtenerUsuarioActivoAsync(dto.usuario);
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
             if (usuario == null)
             {
-                return BadRequest(new { mensaje = "usuario no existe o está inactivo" });
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
             }
 
             var color = await _context.tintaColor.FirstOrDefaultAsync(c => c.idColor == id);
@@ -172,12 +172,12 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             {
                 return "esPantone es requerido";
             }
-            if (Limpiar(dto.nombre)?.Length > MaxNombre)
+            if (TintaHelper.Limpiar(dto.nombre)?.Length > MaxNombre)
             {
                 return $"nombre no puede exceder {MaxNombre} caracteres";
             }
 
-            var hexadecimal = Limpiar(dto.hexadecimal);
+            var hexadecimal = TintaHelper.Limpiar(dto.hexadecimal);
             if (hexadecimal != null && !HexadecimalValido.IsMatch(hexadecimal))
             {
                 return "hexadecimal debe tener el formato #RRGGBB";
@@ -196,9 +196,9 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         private static void AsignarDatos(tintaColor color, AddTintaColorDto dto)
         {
             color.codigo = dto.codigo!.Trim();
-            color.nombre = Limpiar(dto.nombre);
+            color.nombre = TintaHelper.Limpiar(dto.nombre);
             color.esPantone = dto.esPantone!.Value;
-            color.hexadecimal = Limpiar(dto.hexadecimal)?.ToUpperInvariant();
+            color.hexadecimal = TintaHelper.Limpiar(dto.hexadecimal)?.ToUpperInvariant();
             color.cmykC = dto.cmykC;
             color.cmykM = dto.cmykM;
             color.cmykY = dto.cmykY;
@@ -208,23 +208,6 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             color.rgbB = dto.rgbB;
         }
 
-        private static string? Limpiar(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
-
         private static bool EsPorcentajeValido(decimal? valor) => valor is null or (>= 0 and <= 100);
-
-        private async Task<string?> ObtenerUsuarioActivoAsync(string? user)
-        {
-            var valor = user?.Trim();
-            if (string.IsNullOrEmpty(valor))
-            {
-                return null;
-            }
-
-            return await _context.usuario
-                .AsNoTracking()
-                .Where(u => u.user == valor && u.status == true)
-                .Select(u => u.user)
-                .FirstOrDefaultAsync();
-        }
     }
 }
