@@ -687,6 +687,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[vw_existenciaTinta]",
+         "ObjectType": 3
+      },
+      {
          "Name": "[dbo].[FFE_DetalleProcesos]",
          "ObjectType": 1
       },

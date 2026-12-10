@@ -337,6 +337,8 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<variablesTecnicas> variablesTecnicas { get; set; }
 
+    public virtual DbSet<vw_existenciaTinta> vw_existenciaTinta { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<accionSolicitada>(entity =>
@@ -3025,6 +3027,11 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.idSeccionNavigation).WithMany(p => p.variablesTecnicas).HasConstraintName("FK_VARIABLE_SECCION");
 
             entity.HasOne(d => d.tipoProcesoNavigation).WithMany(p => p.variablesTecnicas).HasConstraintName("FK_VARAIBLE_PROCESO");
+        });
+
+        modelBuilder.Entity<vw_existenciaTinta>(entity =>
+        {
+            entity.ToView("vw_existenciaTinta");
         });
 
         OnModelCreatingPartial(modelBuilder);
