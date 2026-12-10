@@ -67,36 +67,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         [HttpPost("post")]
         public async Task<IActionResult> PostTintaColor(AddTintaColorDto dto)
         {
-            var codigo = dto.codigo?.Trim();
-            if (string.IsNullOrEmpty(codigo))
+            var error = ValidarColor(dto);
+            if (error != null)
             {
-                return BadRequest(new { mensaje = "codigo es requerido" });
-            }
-            if (codigo.Length > MaxCodigo)
-            {
-                return BadRequest(new { mensaje = $"codigo no puede exceder {MaxCodigo} caracteres" });
-            }
-            if (dto.esPantone is not bool esPantone)
-            {
-                return BadRequest(new { mensaje = "esPantone es requerido" });
-            }
-
-            var nombre = string.IsNullOrWhiteSpace(dto.nombre) ? null : dto.nombre.Trim();
-            if (nombre?.Length > MaxNombre)
-            {
-                return BadRequest(new { mensaje = $"nombre no puede exceder {MaxNombre} caracteres" });
-            }
-
-            var hexadecimal = string.IsNullOrWhiteSpace(dto.hexadecimal) ? null : dto.hexadecimal.Trim();
-            if (hexadecimal != null && !HexadecimalValido.IsMatch(hexadecimal))
-            {
-                return BadRequest(new { mensaje = "hexadecimal debe tener el formato #RRGGBB" });
-            }
-
-            if (!EsPorcentajeValido(dto.cmykC) || !EsPorcentajeValido(dto.cmykM)
-                || !EsPorcentajeValido(dto.cmykY) || !EsPorcentajeValido(dto.cmykK))
-            {
-                return BadRequest(new { mensaje = "Los valores CMYK deben estar entre 0 y 100" });
+                return BadRequest(new { mensaje = error });
             }
 
             var usuario = await ObtenerUsuarioActivoAsync(dto.usuario);
@@ -105,6 +79,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 return BadRequest(new { mensaje = "usuario no existe o está inactivo" });
             }
 
+            var codigo = dto.codigo!.Trim();
             if (await _context.tintaColor.AnyAsync(c => c.codigo == codigo))
             {
                 return Conflict(new { mensaje = $"Ya existe un color con el código {codigo}" });
@@ -112,21 +87,11 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
             var color = new tintaColor
             {
-                codigo = codigo,
-                nombre = nombre,
-                esPantone = esPantone,
-                hexadecimal = hexadecimal?.ToUpperInvariant(),
-                cmykC = dto.cmykC,
-                cmykM = dto.cmykM,
-                cmykY = dto.cmykY,
-                cmykK = dto.cmykK,
-                rgbR = dto.rgbR,
-                rgbG = dto.rgbG,
-                rgbB = dto.rgbB,
                 activo = true,
                 registradoPor = usuario,
                 fechaRegistro = DateTime.Now
             };
+            AsignarDatos(color, dto);
 
             _context.tintaColor.Add(color);
 
@@ -142,6 +107,108 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
             return StatusCode(StatusCodes.Status201Created, new { idColor = color.idColor, message = "Color registrado." });
         }
+
+        // PUT api/tintaColor/put/5
+        [HttpPut("put/{id}")]
+        public async Task<IActionResult> PutTintaColor(int id, UpdateTintaColorDto dto)
+        {
+            var error = ValidarColor(dto);
+            if (error != null)
+            {
+                return BadRequest(new { mensaje = error });
+            }
+            if (dto.activo is not bool activo)
+            {
+                return BadRequest(new { mensaje = "activo es requerido" });
+            }
+
+            var usuario = await ObtenerUsuarioActivoAsync(dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = "usuario no existe o está inactivo" });
+            }
+
+            var color = await _context.tintaColor.FirstOrDefaultAsync(c => c.idColor == id);
+            if (color == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró el color con el id {id}" });
+            }
+
+            var codigo = dto.codigo!.Trim();
+            if (await _context.tintaColor.AnyAsync(c => c.codigo == codigo && c.idColor != id))
+            {
+                return Conflict(new { mensaje = $"Ya existe un color con el código {codigo}" });
+            }
+
+            AsignarDatos(color, dto);
+            color.activo = activo;
+            color.actualizadoPor = usuario;
+            color.fechaActualizacion = DateTime.Now;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+            {
+                return Conflict(new { mensaje = $"Ya existe un color con el código {codigo}" });
+            }
+
+            return NoContent();
+        }
+
+        private static string? ValidarColor(AddTintaColorDto dto)
+        {
+            var codigo = dto.codigo?.Trim();
+            if (string.IsNullOrEmpty(codigo))
+            {
+                return "codigo es requerido";
+            }
+            if (codigo.Length > MaxCodigo)
+            {
+                return $"codigo no puede exceder {MaxCodigo} caracteres";
+            }
+            if (dto.esPantone == null)
+            {
+                return "esPantone es requerido";
+            }
+            if (Limpiar(dto.nombre)?.Length > MaxNombre)
+            {
+                return $"nombre no puede exceder {MaxNombre} caracteres";
+            }
+
+            var hexadecimal = Limpiar(dto.hexadecimal);
+            if (hexadecimal != null && !HexadecimalValido.IsMatch(hexadecimal))
+            {
+                return "hexadecimal debe tener el formato #RRGGBB";
+            }
+
+            if (!EsPorcentajeValido(dto.cmykC) || !EsPorcentajeValido(dto.cmykM)
+                || !EsPorcentajeValido(dto.cmykY) || !EsPorcentajeValido(dto.cmykK))
+            {
+                return "Los valores CMYK deben estar entre 0 y 100";
+            }
+
+            return null;
+        }
+
+        // Se llama después de ValidarColor
+        private static void AsignarDatos(tintaColor color, AddTintaColorDto dto)
+        {
+            color.codigo = dto.codigo!.Trim();
+            color.nombre = Limpiar(dto.nombre);
+            color.esPantone = dto.esPantone!.Value;
+            color.hexadecimal = Limpiar(dto.hexadecimal)?.ToUpperInvariant();
+            color.cmykC = dto.cmykC;
+            color.cmykM = dto.cmykM;
+            color.cmykY = dto.cmykY;
+            color.cmykK = dto.cmykK;
+            color.rgbR = dto.rgbR;
+            color.rgbG = dto.rgbG;
+            color.rgbB = dto.rgbB;
+        }
+
+        private static string? Limpiar(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 
         private static bool EsPorcentajeValido(decimal? valor) => valor is null or (>= 0 and <= 100);
 
