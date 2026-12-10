@@ -59,6 +59,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[bitacoraRequerimientoTinta]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[bobinasAsignadas]",
          "ObjectType": 0
       },
@@ -528,6 +532,94 @@
       },
       {
          "Name": "[dbo].[tarjetaOf]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaAsignacionConsumo]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaBase]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaColor]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaDevolucion]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaEntrega]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaIntento]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaIntentoComponente]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaLote]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaLoteComponente]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaMotivoDesecho]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaMotivoRechazo]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaMovimiento]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaReceta]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaRecetaComponente]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaRecetaVersion]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaReferencia]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaRequerimiento]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaSobrante]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaSolicitud]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaSolicitudEntrega]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaSolicitudLinea]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tintaSolicitudRequerimiento]",
          "ObjectType": 0
       },
       {

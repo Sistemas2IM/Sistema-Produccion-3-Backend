@@ -31,6 +31,8 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<bitacoraCaso> bitacoraCaso { get; set; }
 
+    public virtual DbSet<bitacoraRequerimientoTinta> bitacoraRequerimientoTinta { get; set; }
+
     public virtual DbSet<bobinasAsignadas> bobinasAsignadas { get; set; }
 
     public virtual DbSet<cargo> cargo { get; set; }
@@ -261,6 +263,48 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<tarjetaOf> tarjetaOf { get; set; }
 
+    public virtual DbSet<tintaAsignacionConsumo> tintaAsignacionConsumo { get; set; }
+
+    public virtual DbSet<tintaBase> tintaBase { get; set; }
+
+    public virtual DbSet<tintaColor> tintaColor { get; set; }
+
+    public virtual DbSet<tintaDevolucion> tintaDevolucion { get; set; }
+
+    public virtual DbSet<tintaEntrega> tintaEntrega { get; set; }
+
+    public virtual DbSet<tintaIntento> tintaIntento { get; set; }
+
+    public virtual DbSet<tintaIntentoComponente> tintaIntentoComponente { get; set; }
+
+    public virtual DbSet<tintaLote> tintaLote { get; set; }
+
+    public virtual DbSet<tintaLoteComponente> tintaLoteComponente { get; set; }
+
+    public virtual DbSet<tintaMotivoDesecho> tintaMotivoDesecho { get; set; }
+
+    public virtual DbSet<tintaMotivoRechazo> tintaMotivoRechazo { get; set; }
+
+    public virtual DbSet<tintaMovimiento> tintaMovimiento { get; set; }
+
+    public virtual DbSet<tintaReceta> tintaReceta { get; set; }
+
+    public virtual DbSet<tintaRecetaComponente> tintaRecetaComponente { get; set; }
+
+    public virtual DbSet<tintaRecetaVersion> tintaRecetaVersion { get; set; }
+
+    public virtual DbSet<tintaReferencia> tintaReferencia { get; set; }
+
+    public virtual DbSet<tintaRequerimiento> tintaRequerimiento { get; set; }
+
+    public virtual DbSet<tintaSobrante> tintaSobrante { get; set; }
+
+    public virtual DbSet<tintaSolicitud> tintaSolicitud { get; set; }
+
+    public virtual DbSet<tintaSolicitudEntrega> tintaSolicitudEntrega { get; set; }
+
+    public virtual DbSet<tintaSolicitudLinea> tintaSolicitudLinea { get; set; }
+
     public virtual DbSet<tipoCaso> tipoCaso { get; set; }
 
     public virtual DbSet<tipoComponente> tipoComponente { get; set; }
@@ -437,6 +481,34 @@ public partial class base_nuevaContext : DbContext
                     {
                         j.HasKey("idBitacora", "idAnexo");
                     });
+        });
+
+        modelBuilder.Entity<bitacoraRequerimientoTinta>(entity =>
+        {
+            entity.HasKey(e => e.idEvento).HasName("PK_BITACORA_REQUERIMIENTO_TINTA");
+
+            entity.Property(e => e.fecha)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_BITACORA_REQUERIMIENTO_TINTA_FECHA");
+            entity.Property(e => e.usuario).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.estadoAnteriorNavigation).WithMany(p => p.bitacoraRequerimientoTintaestadoAnteriorNavigation).HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_ESTADO_ANTERIOR");
+
+            entity.HasOne(d => d.estadoNuevoNavigation).WithMany(p => p.bitacoraRequerimientoTintaestadoNuevoNavigation).HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_ESTADO_NUEVO");
+
+            entity.HasOne(d => d.idIntentoNavigation).WithMany(p => p.bitacoraRequerimientoTinta).HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_INTENTO");
+
+            entity.HasOne(d => d.idLoteNavigation).WithMany(p => p.bitacoraRequerimientoTinta).HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_LOTE");
+
+            entity.HasOne(d => d.idRequerimientoNavigation).WithMany(p => p.bitacoraRequerimientoTinta)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_REQUERIMIENTO");
+
+            entity.HasOne(d => d.idTipoEventoNavigation).WithMany(p => p.bitacoraRequerimientoTinta)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_TIPO_EVENTO");
+
+            entity.HasOne(d => d.usuarioNavigation).WithMany(p => p.bitacoraRequerimientoTinta).HasConstraintName("FK_BITACORA_REQUERIMIENTO_TINTA_USUARIO");
         });
 
         modelBuilder.Entity<bobinasAsignadas>(entity =>
@@ -2142,6 +2214,593 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.tipoComponenteNavigation).WithMany(p => p.tarjetaOf).HasConstraintName("FK_TIPO_COMPONENTE");
 
             entity.HasOne(d => d.tipoDocumentoNavigation).WithMany(p => p.tarjetaOf).HasConstraintName("FK_TARJETAOF_TIPO_DOCUMENTO");
+        });
+
+        modelBuilder.Entity<tintaAsignacionConsumo>(entity =>
+        {
+            entity.HasKey(e => e.idAsignacion).HasName("PK_TINTA_ASIGNACION_CONSUMO");
+
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_ASIGNACION_CONSUMO_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idLoteNavigation).WithMany(p => p.tintaAsignacionConsumo)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ASIGNACION_CONSUMO_LOTE");
+
+            entity.HasOne(d => d.idRequerimientoNavigation).WithMany(p => p.tintaAsignacionConsumo)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ASIGNACION_CONSUMO_REQUERIMIENTO");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaAsignacionConsumo)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ASIGNACION_CONSUMO_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaBase>(entity =>
+        {
+            entity.HasKey(e => e.idTintaBase).HasName("PK_TINTA_BASE");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_BASE_ACTIVO");
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_BASE_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaBaseactualizadoPorNavigation).HasConstraintName("FK_TINTA_BASE_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaBaseregistradoPorNavigation).HasConstraintName("FK_TINTA_BASE_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaColor>(entity =>
+        {
+            entity.HasKey(e => e.idColor).HasName("PK_TINTA_COLOR");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_COLOR_ACTIVO");
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.esPantone)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_COLOR_PANTONE");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_COLOR_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaColoractualizadoPorNavigation).HasConstraintName("FK_TINTA_COLOR_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaColorregistradoPorNavigation).HasConstraintName("FK_TINTA_COLOR_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaDevolucion>(entity =>
+        {
+            entity.HasKey(e => e.idDevolucion).HasName("PK_TINTA_DEVOLUCION");
+
+            entity.HasIndex(e => e.idSobrante, "SOBRANTE_TINTA_DEVOLUCION_FK").HasFilter("([idSobrante] IS NOT NULL)");
+
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_DEVOLUCION_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idLoteNavigation).WithMany(p => p.tintaDevolucion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_DEVOLUCION_LOTE");
+
+            entity.HasOne(d => d.idMotivoDesechoNavigation).WithMany(p => p.tintaDevolucion).HasConstraintName("FK_TINTA_DEVOLUCION_MOTIVO_DESECHO");
+
+            entity.HasOne(d => d.idRequerimientoNavigation).WithMany(p => p.tintaDevolucion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_DEVOLUCION_REQUERIMIENTO");
+
+            entity.HasOne(d => d.idSobranteNavigation).WithMany(p => p.tintaDevolucion).HasConstraintName("FK_TINTA_DEVOLUCION_SOBRANTE");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaDevolucion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_DEVOLUCION_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaEntrega>(entity =>
+        {
+            entity.HasKey(e => e.idEntrega).HasName("PK_TINTA_ENTREGA");
+
+            entity.HasIndex(e => e.idMaquina, "PENDIENTE_TINTA_ENTREGA_IDX").HasFilter("([recibido]=(0))");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.entregadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_ENTREGA_FECHA");
+            entity.Property(e => e.recibido).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_ENTREGA_RECIBIDO");
+            entity.Property(e => e.recibidoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaEntregaactualizadoPorNavigation).HasConstraintName("FK_TINTA_ENTREGA_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.entregadoPorNavigation).WithMany(p => p.tintaEntregaentregadoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ENTREGA_ENTREGADO_POR");
+
+            entity.HasOne(d => d.idLoteNavigation).WithMany(p => p.tintaEntrega)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ENTREGA_LOTE");
+
+            entity.HasOne(d => d.idMaquinaNavigation).WithMany(p => p.tintaEntrega).HasConstraintName("FK_TINTA_ENTREGA_MAQUINA");
+
+            entity.HasOne(d => d.idRequerimientoNavigation).WithMany(p => p.tintaEntrega)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ENTREGA_REQUERIMIENTO");
+
+            entity.HasOne(d => d.recibidoPorNavigation).WithMany(p => p.tintaEntregarecibidoPorNavigation).HasConstraintName("FK_TINTA_ENTREGA_RECIBIDO_POR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaEntregaregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_ENTREGA_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaIntento>(entity =>
+        {
+            entity.HasKey(e => e.idIntento).HasName("PK_TINTA_INTENTO");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.evaluadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_INTENTO_FECHA");
+            entity.Property(e => e.formulador).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.idMaterial).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.tipoIntento)
+                .HasDefaultValue("Formulación")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_INTENTO_TIPO");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaIntentoactualizadoPorNavigation).HasConstraintName("FK_TINTA_INTENTO_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.evaluadoPorNavigation).WithMany(p => p.tintaIntentoevaluadoPorNavigation).HasConstraintName("FK_TINTA_INTENTO_EVALUADO_POR");
+
+            entity.HasOne(d => d.formuladorNavigation).WithMany(p => p.tintaIntentoformuladorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_FORMULADOR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.tintaIntento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_ESTADO");
+
+            entity.HasOne(d => d.idMaterialNavigation).WithMany(p => p.tintaIntento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_MATERIAL");
+
+            entity.HasOne(d => d.idMotivoRechazoNavigation).WithMany(p => p.tintaIntento).HasConstraintName("FK_TINTA_INTENTO_MOTIVO_RECHAZO");
+
+            entity.HasOne(d => d.idRecetaVersionBaseNavigation).WithMany(p => p.tintaIntento).HasConstraintName("FK_TINTA_INTENTO_RECETA_VERSION_BASE");
+
+            entity.HasOne(d => d.idReferenciaNavigation).WithMany(p => p.tintaIntento).HasConstraintName("FK_TINTA_INTENTO_REFERENCIA");
+
+            entity.HasOne(d => d.idRequerimientoNavigation).WithMany(p => p.tintaIntento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_REQUERIMIENTO");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaIntentoregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_REGISTRADO_POR");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.tintaIntento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_TIPO_REPORTE");
+        });
+
+        modelBuilder.Entity<tintaIntentoComponente>(entity =>
+        {
+            entity.HasKey(e => e.idIntentoComponente).HasName("PK_TINTA_INTENTO_COMPONENTE");
+
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_INTENTO_COMPONENTE_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idIntentoNavigation).WithMany(p => p.tintaIntentoComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_COMPONENTE_INTENTO");
+
+            entity.HasOne(d => d.idTintaBaseNavigation).WithMany(p => p.tintaIntentoComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_COMPONENTE_BASE");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaIntentoComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_INTENTO_COMPONENTE_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaLote>(entity =>
+        {
+            entity.HasKey(e => e.idLote).HasName("PK_TINTA_LOTE");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_LOTE_FECHA");
+            entity.Property(e => e.formulador).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaLoteactualizadoPorNavigation).HasConstraintName("FK_TINTA_LOTE_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.formuladorNavigation).WithMany(p => p.tintaLoteformuladorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_LOTE_FORMULADOR");
+
+            entity.HasOne(d => d.idRecetaVersionNavigation).WithMany(p => p.tintaLote)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_LOTE_RECETA_VERSION");
+
+            entity.HasOne(d => d.idRequerimientoOrigenNavigation).WithMany(p => p.tintaLote)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_LOTE_REQUERIMIENTO");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaLoteregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_LOTE_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaLoteComponente>(entity =>
+        {
+            entity.HasKey(e => e.idLoteComponente).HasName("PK_TINTA_LOTE_COMPONENTE");
+
+            entity.HasIndex(e => e.idTintaBase, "BASE_TINTA_LOTE_COMPONENTE_FK").HasFilter("([idTintaBase] IS NOT NULL)");
+
+            entity.HasIndex(e => e.idSobrante, "SOBRANTE_TINTA_LOTE_COMPONENTE_FK").HasFilter("([idSobrante] IS NOT NULL)");
+
+            entity.Property(e => e.esAjuste).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_LOTE_COMPONENTE_AJUSTE");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_LOTE_COMPONENTE_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idIntentoAjusteNavigation).WithMany(p => p.tintaLoteComponente).HasConstraintName("FK_TINTA_LOTE_COMPONENTE_INTENTO");
+
+            entity.HasOne(d => d.idLoteNavigation).WithMany(p => p.tintaLoteComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_LOTE_COMPONENTE_LOTE");
+
+            entity.HasOne(d => d.idSobranteNavigation).WithMany(p => p.tintaLoteComponente).HasConstraintName("FK_TINTA_LOTE_COMPONENTE_SOBRANTE");
+
+            entity.HasOne(d => d.idTintaBaseNavigation).WithMany(p => p.tintaLoteComponente).HasConstraintName("FK_TINTA_LOTE_COMPONENTE_BASE");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaLoteComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_LOTE_COMPONENTE_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaMotivoDesecho>(entity =>
+        {
+            entity.HasKey(e => e.idMotivoDesecho).HasName("PK_TINTA_MOTIVO_DESECHO");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_MOTIVO_DESECHO_ACTIVO");
+        });
+
+        modelBuilder.Entity<tintaMotivoRechazo>(entity =>
+        {
+            entity.HasKey(e => e.idMotivoRechazo).HasName("PK_TINTA_MOTIVO_RECHAZO");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_MOTIVO_RECHAZO_ACTIVO");
+        });
+
+        modelBuilder.Entity<tintaMovimiento>(entity =>
+        {
+            entity.HasKey(e => e.idMovimiento).HasName("PK_TINTA_MOVIMIENTO");
+
+            entity.HasIndex(e => new { e.idTintaBase, e.fechaMovimiento }, "BASE_TINTA_MOVIMIENTO_FK").HasFilter("([idTintaBase] IS NOT NULL)");
+
+            entity.HasIndex(e => e.idDevolucion, "DEVOLUCION_TINTA_MOVIMIENTO_FK").HasFilter("([idDevolucion] IS NOT NULL)");
+
+            entity.HasIndex(e => e.idEntregaBodega, "ENTREGA_BODEGA_TINTA_MOVIMIENTO_FK").HasFilter("([idEntregaBodega] IS NOT NULL)");
+
+            entity.HasIndex(e => e.idEntrega, "ENTREGA_TINTA_MOVIMIENTO_FK").HasFilter("([idEntrega] IS NOT NULL)");
+
+            entity.HasIndex(e => e.idLoteComponente, "LOTE_COMPONENTE_TINTA_MOVIMIENTO_FK").HasFilter("([idLoteComponente] IS NOT NULL)");
+
+            entity.HasIndex(e => new { e.idLote, e.fechaMovimiento }, "LOTE_TINTA_MOVIMIENTO_FK").HasFilter("([idLote] IS NOT NULL)");
+
+            entity.HasIndex(e => e.idRequerimiento, "REQUERIMIENTO_TINTA_MOVIMIENTO_FK").HasFilter("([idRequerimiento] IS NOT NULL)");
+
+            entity.HasIndex(e => new { e.idSobrante, e.fechaMovimiento }, "SOBRANTE_TINTA_MOVIMIENTO_FK").HasFilter("([idSobrante] IS NOT NULL)");
+
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_MOVIMIENTO_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idDevolucionNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_DEVOLUCION");
+
+            entity.HasOne(d => d.idEntregaNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_ENTREGA");
+
+            entity.HasOne(d => d.idEntregaBodegaNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_ENTREGA_BODEGA");
+
+            entity.HasOne(d => d.idLoteNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_LOTE");
+
+            entity.HasOne(d => d.idLoteComponenteNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_LOTE_COMPONENTE");
+
+            entity.HasOne(d => d.idMotivoDesechoNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_MOTIVO_DESECHO");
+
+            entity.HasOne(d => d.idRequerimientoNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_REQUERIMIENTO");
+
+            entity.HasOne(d => d.idSobranteNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_SOBRANTE");
+
+            entity.HasOne(d => d.idTintaBaseNavigation).WithMany(p => p.tintaMovimiento).HasConstraintName("FK_TINTA_MOVIMIENTO_BASE");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaMovimiento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_MOVIMIENTO_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaReceta>(entity =>
+        {
+            entity.HasKey(e => e.idReceta).HasName("PK_TINTA_RECETA");
+
+            entity.Property(e => e.activa)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_RECETA_ACTIVA");
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_RECETA_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaRecetaactualizadoPorNavigation).HasConstraintName("FK_TINTA_RECETA_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idColorNavigation).WithOne(p => p.tintaReceta)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_RECETA_COLOR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaRecetaregistradoPorNavigation).HasConstraintName("FK_TINTA_RECETA_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaRecetaComponente>(entity =>
+        {
+            entity.HasKey(e => e.idRecetaComponente).HasName("PK_TINTA_RECETA_COMPONENTE");
+
+            entity.HasOne(d => d.idRecetaVersionNavigation).WithMany(p => p.tintaRecetaComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_RECETA_COMPONENTE_VERSION");
+
+            entity.HasOne(d => d.idTintaBaseNavigation).WithMany(p => p.tintaRecetaComponente)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_RECETA_COMPONENTE_BASE");
+        });
+
+        modelBuilder.Entity<tintaRecetaVersion>(entity =>
+        {
+            entity.HasKey(e => e.idRecetaVersion).HasName("PK_TINTA_RECETA_VERSION");
+
+            entity.HasIndex(e => e.idIntento, "INTENTO_TINTA_RECETA_VERSION_UQ")
+                .IsUnique()
+                .HasFilter("([idIntento] IS NOT NULL)");
+
+            entity.Property(e => e.activa)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_RECETA_VERSION_ACTIVA");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_RECETA_VERSION_FECHA");
+            entity.Property(e => e.idMaterial).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idIntentoNavigation).WithOne(p => p.tintaRecetaVersion).HasConstraintName("FK_TINTA_RECETA_VERSION_INTENTO");
+
+            entity.HasOne(d => d.idMaterialNavigation).WithMany(p => p.tintaRecetaVersion).HasConstraintName("FK_TINTA_RECETA_VERSION_MATERIAL");
+
+            entity.HasOne(d => d.idRecetaNavigation).WithMany(p => p.tintaRecetaVersion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_RECETA_VERSION_RECETA");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaRecetaVersion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_RECETA_VERSION_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaReferencia>(entity =>
+        {
+            entity.HasKey(e => e.idReferencia).HasName("PK_TINTA_REFERENCIA");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_REFERENCIA_ACTIVO");
+        });
+
+        modelBuilder.Entity<tintaRequerimiento>(entity =>
+        {
+            entity.HasKey(e => e.idRequerimiento).HasName("PK_TINTA_REQUERIMIENTO");
+
+            entity.HasIndex(e => e.idEstado, "ESTADO_TINTA_REQUERIMIENTO_FK").HasFilter("([cancelado]=(0) AND [archivado]=(0))");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.archivado).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_REQUERIMIENTO_ARCHIVADO");
+            entity.Property(e => e.cancelado).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_REQUERIMIENTO_CANCELADO");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_REQUERIMIENTO_FECHA");
+            entity.Property(e => e.formulador).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaRequerimientoactualizadoPorNavigation).HasConstraintName("FK_TINTA_REQUERIMIENTO_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.formuladorNavigation).WithMany(p => p.tintaRequerimientoformuladorNavigation).HasConstraintName("FK_TINTA_REQUERIMIENTO_FORMULADOR");
+
+            entity.HasOne(d => d.idColorNavigation).WithMany(p => p.tintaRequerimiento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_REQUERIMIENTO_COLOR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.tintaRequerimientoidEstadoNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_REQUERIMIENTO_ESTADO");
+
+            entity.HasOne(d => d.idEstadoPrevioNavigation).WithMany(p => p.tintaRequerimientoidEstadoPrevioNavigation).HasConstraintName("FK_TINTA_REQUERIMIENTO_ESTADO_PREVIO");
+
+            entity.HasOne(d => d.idProcesoNavigation).WithMany(p => p.tintaRequerimiento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_REQUERIMIENTO_PROCESO");
+
+            entity.HasOne(d => d.idRecetaVersionNavigation).WithMany(p => p.tintaRequerimiento).HasConstraintName("FK_TINTA_REQUERIMIENTO_RECETA_VERSION");
+
+            entity.HasOne(d => d.idReferenciaNavigation).WithMany(p => p.tintaRequerimiento).HasConstraintName("FK_TINTA_REQUERIMIENTO_REFERENCIA");
+
+            entity.HasOne(d => d.oFNavigation).WithMany(p => p.tintaRequerimiento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_REQUERIMIENTO_OF");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaRequerimientoregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_REQUERIMIENTO_REGISTRADO_POR");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.tintaRequerimiento)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_REQUERIMIENTO_TIPO_REPORTE");
+        });
+
+        modelBuilder.Entity<tintaSobrante>(entity =>
+        {
+            entity.HasKey(e => e.idSobrante).HasName("PK_TINTA_SOBRANTE");
+
+            entity.HasIndex(e => e.idRequerimientoReserva, "RESERVA_TINTA_SOBRANTE_FK").HasFilter("([idRequerimientoReserva] IS NOT NULL)");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOBRANTE_FECHA");
+            entity.Property(e => e.idMaterial).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaSobranteactualizadoPorNavigation).HasConstraintName("FK_TINTA_SOBRANTE_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idColorNavigation).WithMany(p => p.tintaSobrante)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOBRANTE_COLOR");
+
+            entity.HasOne(d => d.idLoteOrigenNavigation).WithMany(p => p.tintaSobrante).HasConstraintName("FK_TINTA_SOBRANTE_LOTE");
+
+            entity.HasOne(d => d.idMaterialNavigation).WithMany(p => p.tintaSobrante).HasConstraintName("FK_TINTA_SOBRANTE_MATERIAL");
+
+            entity.HasOne(d => d.idRecetaVersionNavigation).WithMany(p => p.tintaSobrante).HasConstraintName("FK_TINTA_SOBRANTE_RECETA_VERSION");
+
+            entity.HasOne(d => d.idRequerimientoOrigenNavigation).WithMany(p => p.tintaSobranteidRequerimientoOrigenNavigation).HasConstraintName("FK_TINTA_SOBRANTE_REQ_ORIGEN");
+
+            entity.HasOne(d => d.idRequerimientoReservaNavigation).WithMany(p => p.tintaSobranteidRequerimientoReservaNavigation).HasConstraintName("FK_TINTA_SOBRANTE_REQ_RESERVA");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaSobranteregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOBRANTE_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaSolicitud>(entity =>
+        {
+            entity.HasKey(e => e.idSolicitud).HasName("PK_TINTA_SOLICITUD");
+
+            entity.HasIndex(e => e.idEstado, "ESTADO_TINTA_SOLICITUD_FK").HasFilter("([cancelado]=(0) AND [archivado]=(0))");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.archivado).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_ARCHIVADO");
+            entity.Property(e => e.cancelado).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_CANCELADO");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.solicitadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaSolicitudactualizadoPorNavigation).HasConstraintName("FK_TINTA_SOLICITUD_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.tintaSolicitud)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_ESTADO");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaSolicitudregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_REGISTRADO_POR");
+
+            entity.HasOne(d => d.solicitadoPorNavigation).WithMany(p => p.tintaSolicitudsolicitadoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_SOLICITADO_POR");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.tintaSolicitud)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_TIPO_REPORTE");
+
+            entity.HasMany(d => d.idRequerimiento).WithMany(p => p.idSolicitud)
+                .UsingEntity<Dictionary<string, object>>(
+                    "tintaSolicitudRequerimiento",
+                    r => r.HasOne<tintaRequerimiento>().WithMany()
+                        .HasForeignKey("idRequerimiento")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_TINTA_SOLICITUD_REQUERIMIENTO_REQUERIMIENTO"),
+                    l => l.HasOne<tintaSolicitud>().WithMany()
+                        .HasForeignKey("idSolicitud")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_TINTA_SOLICITUD_REQUERIMIENTO_SOLICITUD"),
+                    j =>
+                    {
+                        j.HasKey("idSolicitud", "idRequerimiento").HasName("PK_TINTA_SOLICITUD_REQUERIMIENTO");
+                        j.HasIndex(new[] { "idRequerimiento" }, "REQUERIMIENTO_TINTA_SOLICITUD_REQUERIMIENTO_FK");
+                    });
+        });
+
+        modelBuilder.Entity<tintaSolicitudEntrega>(entity =>
+        {
+            entity.HasKey(e => e.idEntregaBodega).HasName("PK_TINTA_SOLICITUD_ENTREGA");
+
+            entity.Property(e => e.entregadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_ENTREGA_FECHA");
+            entity.Property(e => e.recibido).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_ENTREGA_RECIBIDO");
+            entity.Property(e => e.recibidoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.entregadoPorNavigation).WithMany(p => p.tintaSolicitudEntregaentregadoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_ENTREGA_ENTREGADO_POR");
+
+            entity.HasOne(d => d.idLineaNavigation).WithMany(p => p.tintaSolicitudEntrega)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_ENTREGA_LINEA");
+
+            entity.HasOne(d => d.recibidoPorNavigation).WithMany(p => p.tintaSolicitudEntregarecibidoPorNavigation).HasConstraintName("FK_TINTA_SOLICITUD_ENTREGA_RECIBIDO_POR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaSolicitudEntregaregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_ENTREGA_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<tintaSolicitudLinea>(entity =>
+        {
+            entity.HasKey(e => e.idLinea).HasName("PK_TINTA_SOLICITUD_LINEA");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.enCompras).HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_LINEA_COMPRAS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TINTA_SOLICITUD_LINEA_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.tintaSolicitudLineaactualizadoPorNavigation).HasConstraintName("FK_TINTA_SOLICITUD_LINEA_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idSolicitudNavigation).WithMany(p => p.tintaSolicitudLinea)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_LINEA_SOLICITUD");
+
+            entity.HasOne(d => d.idTintaBaseNavigation).WithMany(p => p.tintaSolicitudLinea)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_LINEA_BASE");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.tintaSolicitudLinearegistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TINTA_SOLICITUD_LINEA_REGISTRADO_POR");
         });
 
         modelBuilder.Entity<tipoCaso>(entity =>

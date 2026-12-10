@@ -268,6 +268,9 @@ public partial class procesoOf
     [InverseProperty("idProcesoNavigation")]
     public virtual ICollection<tarjetaEtiqueta> tarjetaEtiqueta { get; set; } = new List<tarjetaEtiqueta>();
 
+    [InverseProperty("idProcesoNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimiento { get; set; } = new List<tintaRequerimiento>();
+
     [ForeignKey("tipoDocumento")]
     [InverseProperty("procesoOf")]
     public virtual tipoReporte tipoDocumentoNavigation { get; set; }

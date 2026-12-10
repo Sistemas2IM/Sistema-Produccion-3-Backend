@@ -99,5 +99,14 @@ public partial class material
     public virtual ICollection<procesoOf> procesoOf { get; set; } = new List<procesoOf>();
 
     [InverseProperty("idMaterialNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntento { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("idMaterialNavigation")]
+    public virtual ICollection<tintaRecetaVersion> tintaRecetaVersion { get; set; } = new List<tintaRecetaVersion>();
+
+    [InverseProperty("idMaterialNavigation")]
+    public virtual ICollection<tintaSobrante> tintaSobrante { get; set; } = new List<tintaSobrante>();
+
+    [InverseProperty("idMaterialNavigation")]
     public virtual ICollection<valeBobina> valeBobina { get; set; } = new List<valeBobina>();
 }

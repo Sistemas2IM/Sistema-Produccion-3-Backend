@@ -172,6 +172,9 @@ public partial class tarjetaOf
     [InverseProperty("oFNavigation")]
     public virtual ICollection<solicitudMaterialesOf> solicitudMaterialesOf { get; set; } = new List<solicitudMaterialesOf>();
 
+    [InverseProperty("oFNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimiento { get; set; } = new List<tintaRequerimiento>();
+
     [ForeignKey("tipoComponente")]
     [InverseProperty("tarjetaOf")]
     public virtual tipoComponente tipoComponenteNavigation { get; set; }

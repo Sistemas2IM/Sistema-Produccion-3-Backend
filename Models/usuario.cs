@@ -75,6 +75,9 @@ public partial class usuario
     [InverseProperty("usuarioNavigation")]
     public virtual ICollection<bitacoraCaso> bitacoraCaso { get; set; } = new List<bitacoraCaso>();
 
+    [InverseProperty("usuarioNavigation")]
+    public virtual ICollection<bitacoraRequerimientoTinta> bitacoraRequerimientoTinta { get; set; } = new List<bitacoraRequerimientoTinta>();
+
     [InverseProperty("actualizadoPorNavigation")]
     public virtual ICollection<casoAccionSolicitada> casoAccionSolicitadaactualizadoPorNavigation { get; set; } = new List<casoAccionSolicitada>();
 
@@ -200,6 +203,114 @@ public partial class usuario
 
     [InverseProperty("secuenciadoPorNavigation")]
     public virtual ICollection<tarjetaOf> tarjetaOfsecuenciadoPorNavigation { get; set; } = new List<tarjetaOf>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaAsignacionConsumo> tintaAsignacionConsumo { get; set; } = new List<tintaAsignacionConsumo>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaBase> tintaBaseactualizadoPorNavigation { get; set; } = new List<tintaBase>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaBase> tintaBaseregistradoPorNavigation { get; set; } = new List<tintaBase>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaColor> tintaColoractualizadoPorNavigation { get; set; } = new List<tintaColor>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaColor> tintaColorregistradoPorNavigation { get; set; } = new List<tintaColor>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaDevolucion> tintaDevolucion { get; set; } = new List<tintaDevolucion>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaEntrega> tintaEntregaactualizadoPorNavigation { get; set; } = new List<tintaEntrega>();
+
+    [InverseProperty("entregadoPorNavigation")]
+    public virtual ICollection<tintaEntrega> tintaEntregaentregadoPorNavigation { get; set; } = new List<tintaEntrega>();
+
+    [InverseProperty("recibidoPorNavigation")]
+    public virtual ICollection<tintaEntrega> tintaEntregarecibidoPorNavigation { get; set; } = new List<tintaEntrega>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaEntrega> tintaEntregaregistradoPorNavigation { get; set; } = new List<tintaEntrega>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaIntentoComponente> tintaIntentoComponente { get; set; } = new List<tintaIntentoComponente>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntentoactualizadoPorNavigation { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("evaluadoPorNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntentoevaluadoPorNavigation { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("formuladorNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntentoformuladorNavigation { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntentoregistradoPorNavigation { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaLoteComponente> tintaLoteComponente { get; set; } = new List<tintaLoteComponente>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaLote> tintaLoteactualizadoPorNavigation { get; set; } = new List<tintaLote>();
+
+    [InverseProperty("formuladorNavigation")]
+    public virtual ICollection<tintaLote> tintaLoteformuladorNavigation { get; set; } = new List<tintaLote>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaLote> tintaLoteregistradoPorNavigation { get; set; } = new List<tintaLote>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaMovimiento> tintaMovimiento { get; set; } = new List<tintaMovimiento>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaRecetaVersion> tintaRecetaVersion { get; set; } = new List<tintaRecetaVersion>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaReceta> tintaRecetaactualizadoPorNavigation { get; set; } = new List<tintaReceta>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaReceta> tintaRecetaregistradoPorNavigation { get; set; } = new List<tintaReceta>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimientoactualizadoPorNavigation { get; set; } = new List<tintaRequerimiento>();
+
+    [InverseProperty("formuladorNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimientoformuladorNavigation { get; set; } = new List<tintaRequerimiento>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimientoregistradoPorNavigation { get; set; } = new List<tintaRequerimiento>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaSobrante> tintaSobranteactualizadoPorNavigation { get; set; } = new List<tintaSobrante>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaSobrante> tintaSobranteregistradoPorNavigation { get; set; } = new List<tintaSobrante>();
+
+    [InverseProperty("entregadoPorNavigation")]
+    public virtual ICollection<tintaSolicitudEntrega> tintaSolicitudEntregaentregadoPorNavigation { get; set; } = new List<tintaSolicitudEntrega>();
+
+    [InverseProperty("recibidoPorNavigation")]
+    public virtual ICollection<tintaSolicitudEntrega> tintaSolicitudEntregarecibidoPorNavigation { get; set; } = new List<tintaSolicitudEntrega>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaSolicitudEntrega> tintaSolicitudEntregaregistradoPorNavigation { get; set; } = new List<tintaSolicitudEntrega>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaSolicitudLinea> tintaSolicitudLineaactualizadoPorNavigation { get; set; } = new List<tintaSolicitudLinea>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaSolicitudLinea> tintaSolicitudLinearegistradoPorNavigation { get; set; } = new List<tintaSolicitudLinea>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<tintaSolicitud> tintaSolicitudactualizadoPorNavigation { get; set; } = new List<tintaSolicitud>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<tintaSolicitud> tintaSolicitudregistradoPorNavigation { get; set; } = new List<tintaSolicitud>();
+
+    [InverseProperty("solicitadoPorNavigation")]
+    public virtual ICollection<tintaSolicitud> tintaSolicitudsolicitadoPorNavigation { get; set; } = new List<tintaSolicitud>();
 
     [InverseProperty("enviadoPorNavigation")]
     public virtual ICollection<transferenciaProceso> transferenciaProcesoenviadoPorNavigation { get; set; } = new List<transferenciaProceso>();

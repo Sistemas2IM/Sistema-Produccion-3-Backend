@@ -53,6 +53,15 @@ public partial class tipoReporte
     public virtual ICollection<tarjetaOf> tarjetaOf { get; set; } = new List<tarjetaOf>();
 
     [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntento { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimiento { get; set; } = new List<tintaRequerimiento>();
+
+    [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<tintaSolicitud> tintaSolicitud { get; set; } = new List<tintaSolicitud>();
+
+    [InverseProperty("tipoReporteNavigation")]
     public virtual ICollection<turnoAuditoria> turnoAuditoria { get; set; } = new List<turnoAuditoria>();
 
     [InverseProperty("tipoReporteNavigation")]

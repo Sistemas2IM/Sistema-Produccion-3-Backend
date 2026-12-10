@@ -28,6 +28,12 @@ public partial class estadosReporte
     [InverseProperty("estadoNuevoNavigation")]
     public virtual ICollection<bitacoraCaso> bitacoraCasoestadoNuevoNavigation { get; set; } = new List<bitacoraCaso>();
 
+    [InverseProperty("estadoAnteriorNavigation")]
+    public virtual ICollection<bitacoraRequerimientoTinta> bitacoraRequerimientoTintaestadoAnteriorNavigation { get; set; } = new List<bitacoraRequerimientoTinta>();
+
+    [InverseProperty("estadoNuevoNavigation")]
+    public virtual ICollection<bitacoraRequerimientoTinta> bitacoraRequerimientoTintaestadoNuevoNavigation { get; set; } = new List<bitacoraRequerimientoTinta>();
+
     [InverseProperty("idEstadoNavigation")]
     public virtual ICollection<casoAccionSolicitada> casoAccionSolicitada { get; set; } = new List<casoAccionSolicitada>();
 
@@ -45,6 +51,18 @@ public partial class estadosReporte
 
     [InverseProperty("idEstadoReporteNavigation")]
     public virtual ICollection<reportesDeOperadores> reportesDeOperadores { get; set; } = new List<reportesDeOperadores>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<tintaIntento> tintaIntento { get; set; } = new List<tintaIntento>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimientoidEstadoNavigation { get; set; } = new List<tintaRequerimiento>();
+
+    [InverseProperty("idEstadoPrevioNavigation")]
+    public virtual ICollection<tintaRequerimiento> tintaRequerimientoidEstadoPrevioNavigation { get; set; } = new List<tintaRequerimiento>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<tintaSolicitud> tintaSolicitud { get; set; } = new List<tintaSolicitud>();
 
     [ForeignKey("tipoReporte")]
     [InverseProperty("estadosReporte")]

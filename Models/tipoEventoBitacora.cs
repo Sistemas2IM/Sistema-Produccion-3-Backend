@@ -21,4 +21,7 @@ public partial class tipoEventoBitacora
 
     [InverseProperty("idTipoEventoNavigation")]
     public virtual ICollection<bitacoraCaso> bitacoraCaso { get; set; } = new List<bitacoraCaso>();
+
+    [InverseProperty("idTipoEventoNavigation")]
+    public virtual ICollection<bitacoraRequerimientoTinta> bitacoraRequerimientoTinta { get; set; } = new List<bitacoraRequerimientoTinta>();
 }

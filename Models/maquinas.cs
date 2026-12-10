@@ -225,6 +225,9 @@ public partial class maquinas
     [InverseProperty("idMaquinaNavigation")]
     public virtual ICollection<tablerosOf> tablerosOf { get; set; } = new List<tablerosOf>();
 
+    [InverseProperty("idMaquinaNavigation")]
+    public virtual ICollection<tintaEntrega> tintaEntrega { get; set; } = new List<tintaEntrega>();
+
     [InverseProperty("maquinaNavigation")]
     public virtual ICollection<validacionArranque> validacionArranque { get; set; } = new List<validacionArranque>();
 
