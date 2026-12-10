@@ -118,9 +118,12 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
             return Ok(valeBobinasDto);
         }
 
-        [HttpGet("get/existencia/{loteBobina}")]
+        // Catch-all ({**}) + UrlDecode porque hay lotes con "/" (ej. 121/24-006)
+        [HttpGet("get/existencia/{**loteBobina}")]
         public async Task<ActionResult<string>> GetExistenciaValeBobina(string loteBobina)
         {
+            loteBobina = System.Net.WebUtility.UrlDecode(loteBobina);
+
             var valeBobina = await _context.valeBobina
                 .FirstOrDefaultAsync(vb => vb.loteBobinaSAP == loteBobina);
             if (valeBobina == null)
