@@ -17,6 +17,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
     [ApiController]
     public class transferenciaProcesoController : ControllerBase
     {
+        // El estado se guarda como texto; el frontend manda el id y aquí se traduce
+        private static readonly Dictionary<int, string> EstadosTransferencia = new()
+        {
+            { 1, "Pendiente" },
+            { 2, "Entregado" },
+            { 3, "Confirmada" }
+        };
+
         private readonly base_nuevaContext _context;
         private readonly IMapper _mapper;
 
@@ -369,6 +377,28 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
             }
 
             return Ok(transferenciasProcesosDto);
+        }
+
+        // GET api/transferenciaProceso/get/transferenciasProcesos/estado/1
+        [HttpGet("get/transferenciasProcesos/estado/{idEstado}")]
+        public async Task<ActionResult<IEnumerable<transferenciaProcesoDto>>> GetTransferenciasPorEstado(int idEstado)
+        {
+            if (!EstadosTransferencia.TryGetValue(idEstado, out var estado))
+            {
+                return BadRequest(new { mensaje = "idEstado debe ser 1 (Pendiente), 2 (Entregado) o 3 (Confirmada)" });
+            }
+
+            var transferenciasProcesos = await _context.transferenciaProceso
+                .AsNoTracking()
+                .Include(t => t.idOrigenNavigation)
+                    .ThenInclude(p => p.idTableroNavigation)
+                .Include(t => t.recibidoPorNavigation)
+                .Include(t => t.enviadoPorNavigation)
+                .Where(t => t.estado == estado)
+                .OrderByDescending(t => t.idTransferencia)
+                .ToListAsync();
+
+            return Ok(_mapper.Map<List<transferenciaProcesoDto>>(transferenciasProcesos));
         }
 
         [HttpGet("get/idSolicitudOrigen/{idSolicitudOrigen}")]
