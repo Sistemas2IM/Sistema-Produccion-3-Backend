@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Sap.Data.Hana;
 using Sistema_Produccion_3_Backend.DTO.Tintas;
 using Sistema_Produccion_3_Backend.Models;
 
@@ -15,12 +16,26 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         private const int MaxMarca = 100;
         private const int MaxUnidadSap = 50;
         private const decimal MaxFactorGramos = 999999999.999m;
+        private const int MinBuscarSap = 3;
+
+        // Artículos no congelados del grupo de tintas; ? 1 = grupo, ? 2 y 3 = texto a buscar
+        private const string ConsultaArticulosSap = @"
+            SELECT T0.""ItemCode"", T0.""ItemName"", T0.""InvntryUom""
+            FROM ""OITM"" T0
+            WHERE T0.""ItmsGrpCod"" = ?
+              AND T0.""frozenFor"" = 'N'
+              AND (UPPER(T0.""ItemCode"") LIKE ? ESCAPE '\' OR UPPER(T0.""ItemName"") LIKE ? ESCAPE '\')
+            ORDER BY UPPER(T0.""ItemName""), T0.""ItemCode""";
 
         private readonly base_nuevaContext _context;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<tintaBaseController> _logger;
 
-        public tintaBaseController(base_nuevaContext context)
+        public tintaBaseController(base_nuevaContext context, IConfiguration configuration, ILogger<tintaBaseController> logger)
         {
             _context = context;
+            _configuration = configuration;
+            _logger = logger;
         }
 
         // GET api/tintaBase/get?soloActivas=true
@@ -57,6 +72,70 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 .ToListAsync();
 
             return Ok(resultado);
+        }
+
+        // GET api/tintaBase/get/sap/articulos?buscar=reflex&soloNoRegistrados=true
+        [HttpGet("get/sap/articulos")]
+        public async Task<ActionResult<IEnumerable<SapArticuloTintaDto>>> GetArticulosSap([FromQuery] string? buscar, [FromQuery] bool soloNoRegistrados = true, CancellationToken ct = default)
+        {
+            var texto = TintaHelper.Limpiar(buscar);
+            if (texto == null || texto.Length < MinBuscarSap)
+            {
+                return BadRequest(new { mensaje = $"buscar es requerido y debe tener al menos {MinBuscarSap} caracteres" });
+            }
+
+            var grupo = _configuration.GetValue<int?>("Tintas:GrupoArticulosSap");
+            if (grupo == null)
+            {
+                _logger.LogError("Falta la configuración Tintas:GrupoArticulosSap.");
+                return StatusCode(StatusCodes.Status500InternalServerError, new { mensaje = "Falta configurar el grupo de artículos de tintas en SAP" });
+            }
+
+            // Se escapan los comodines para que % y _ se busquen como texto
+            var patron = "%" + texto.ToUpperInvariant().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+
+            var articulos = new List<SapArticuloTintaDto>();
+            try
+            {
+                using var cn = new HanaConnection(_configuration.GetConnectionString("SapHanaConnection"));
+                await cn.OpenAsync(ct);
+                using var cmd = new HanaCommand(ConsultaArticulosSap, cn);
+                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = grupo.Value });
+                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = patron });
+                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = patron });
+
+                using var r = await cmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    articulos.Add(new SapArticuloTintaDto
+                    {
+                        itemCode = Convert.ToString(r["ItemCode"])!,
+                        itemName = r["ItemName"] is DBNull ? null : Convert.ToString(r["ItemName"]),
+                        unidadInventario = r["InvntryUom"] is DBNull ? null : Convert.ToString(r["InvntryUom"])
+                    });
+                }
+            }
+            catch (HanaException ex)
+            {
+                _logger.LogError(ex, "Error al buscar artículos de tintas en SAP con '{Buscar}'", texto);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { mensaje = "No se pudo consultar SAP, intente de nuevo" });
+            }
+
+            if (soloNoRegistrados && articulos.Count > 0)
+            {
+                // tintaBase está en SQL Server, así que se descartan aquí los ya registrados
+                var codigos = articulos.Select(a => a.itemCode).ToList();
+                var registrados = (await _context.tintaBase
+                        .AsNoTracking()
+                        .Where(t => codigos.Contains(t.itemCodeSap))
+                        .Select(t => t.itemCodeSap)
+                        .ToListAsync(ct))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                articulos = articulos.Where(a => !registrados.Contains(a.itemCode)).ToList();
+            }
+
+            return Ok(articulos);
         }
 
         // POST api/tintaBase/post
