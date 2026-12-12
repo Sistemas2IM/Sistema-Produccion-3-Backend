@@ -140,6 +140,49 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             return StatusCode(StatusCodes.Status201Created, new { idTintaBase = tinta.idTintaBase, message = "Tinta base registrada." });
         }
 
+        // PUT api/tintaBase/put/5
+        [HttpPut("put/{id}")]
+        public async Task<IActionResult> PutTintaBase(int id, UpdateTintaBaseDto dto)
+        {
+            var marca = TintaHelper.Limpiar(dto.marca);
+            if (marca?.Length > MaxMarca)
+            {
+                return BadRequest(new { mensaje = $"marca no puede exceder {MaxMarca} caracteres" });
+            }
+            var errorFactor = ValidarFactorGramos(dto.factorGramos);
+            if (errorFactor != null)
+            {
+                return BadRequest(new { mensaje = errorFactor });
+            }
+            if (dto.activo is not bool activo)
+            {
+                return BadRequest(new { mensaje = "activo es requerido" });
+            }
+
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+
+            var tinta = await _context.tintaBase.FirstOrDefaultAsync(t => t.idTintaBase == id);
+            if (tinta == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la tinta base con el id {id}" });
+            }
+
+            // La existencia se guarda en gramos, así que cambiar el factor no la altera
+            tinta.marca = marca;
+            tinta.factorGramos = dto.factorGramos;
+            tinta.activo = activo;
+            tinta.actualizadoPor = usuario;
+            tinta.fechaActualizacion = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
         private static string? ValidarFactorGramos(decimal factorGramos)
         {
             if (factorGramos <= 0)
