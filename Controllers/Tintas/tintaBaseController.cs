@@ -27,6 +27,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
               AND (UPPER(T0.""ItemCode"") LIKE ? ESCAPE '\' OR UPPER(T0.""ItemName"") LIKE ? ESCAPE '\')
             ORDER BY UPPER(T0.""ItemName""), T0.""ItemCode""";
 
+        // Artículos por lote de TamanoLoteSap; {0} = marcadores de almacenes, {1} = marcadores de artículos
+        private const int TamanoLoteSap = 200;
+        private const string ConsultaExistenciaSap = @"
+            SELECT I.""ItemCode"", I.""InvntryUom"", W.""WhsCode"", W.""OnHand""
+            FROM ""OITM"" I
+            LEFT JOIN ""OITW"" W ON W.""ItemCode"" = I.""ItemCode"" AND W.""WhsCode"" IN ({0})
+            WHERE I.""ItemCode"" IN ({1})";
+
         private readonly base_nuevaContext _context;
         private readonly IConfiguration _configuration;
         private readonly ILogger<tintaBaseController> _logger;
@@ -136,6 +144,106 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             }
 
             return Ok(articulos);
+        }
+
+        // GET api/tintaBase/get/sap/existencia?itemCodes=1400300031&itemCodes=1400300060
+        [HttpGet("get/sap/existencia")]
+        public async Task<ActionResult<IEnumerable<SapExistenciaTintaDto>>> GetExistenciaSap([FromQuery] List<string>? itemCodes, CancellationToken ct = default)
+        {
+            var almacenes = (_configuration.GetSection("Tintas:AlmacenesSap").Get<string[]>() ?? Array.Empty<string>())
+                .Select(TintaHelper.Limpiar)
+                .OfType<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (almacenes.Count == 0)
+            {
+                _logger.LogError("Falta la configuración Tintas:AlmacenesSap.");
+                return Problem(statusCode: StatusCodes.Status500InternalServerError, title: "Falta configurar los almacenes de tintas en SAP");
+            }
+
+            // Sin lista se consultan todas las tintas base activas
+            var codigos = itemCodes is { Count: > 0 }
+                ? itemCodes.Select(TintaHelper.Limpiar).OfType<string>().ToList()
+                : await _context.tintaBase
+                    .AsNoTracking()
+                    .Where(t => t.activo)
+                    .Select(t => t.itemCodeSap)
+                    .ToListAsync(ct);
+            codigos = codigos.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            if (codigos.Count == 0)
+            {
+                return Ok(new List<SapExistenciaTintaDto>());
+            }
+
+            var existencias = new Dictionary<string, SapExistenciaTintaDto>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using var cn = new HanaConnection(_configuration.GetConnectionString("SapHanaConnection"));
+                await cn.OpenAsync(ct);
+
+                foreach (var lote in codigos.Chunk(TamanoLoteSap))
+                {
+                    var consulta = string.Format(ConsultaExistenciaSap,
+                        string.Join(",", almacenes.Select(_ => "?")),
+                        string.Join(",", lote.Select(_ => "?")));
+                    using var cmd = new HanaCommand(consulta, cn);
+                    foreach (var almacen in almacenes)
+                    {
+                        cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = almacen });
+                    }
+                    foreach (var codigo in lote)
+                    {
+                        cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = codigo });
+                    }
+
+                    using var r = await cmd.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct))
+                    {
+                        var itemCode = Convert.ToString(r["ItemCode"])!;
+                        if (!existencias.TryGetValue(itemCode, out var existencia))
+                        {
+                            existencia = new SapExistenciaTintaDto
+                            {
+                                itemCode = itemCode,
+                                unidadSap = r["InvntryUom"] is DBNull ? null : Convert.ToString(r["InvntryUom"])
+                            };
+                            existencias.Add(itemCode, existencia);
+                        }
+
+                        // Se omiten los almacenes en 0 (y los artículos sin fila en OITW)
+                        var cantidad = r["OnHand"] is DBNull ? 0m : Convert.ToDecimal(r["OnHand"]);
+                        if (cantidad != 0)
+                        {
+                            existencia.porAlmacen.Add(new SapExistenciaAlmacenDto
+                            {
+                                almacen = Convert.ToString(r["WhsCode"])!,
+                                existencia = cantidad
+                            });
+                            existencia.existenciaTotal += cantidad;
+                        }
+                    }
+                }
+            }
+            catch (HanaException ex)
+            {
+                _logger.LogError(ex, "Error al consultar la existencia de tintas en SAP");
+                return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "No se pudo consultar la existencia en SAP");
+            }
+
+            // Mismo orden en que se pidieron; los códigos que no existen en SAP no se devuelven
+            var resultado = codigos
+                .Where(existencias.ContainsKey)
+                .Select(c => existencias[c])
+                .ToList();
+            foreach (var existencia in resultado)
+            {
+                existencia.porAlmacen = existencia.porAlmacen
+                    .OrderBy(a => almacenes.FindIndex(x => x.Equals(a.almacen, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+            }
+
+            return Ok(resultado);
         }
 
         // POST api/tintaBase/post
