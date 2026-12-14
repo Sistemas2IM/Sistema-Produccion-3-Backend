@@ -1,8 +1,18 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Sistema_Produccion_3_Backend.Models;
 
 namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 {
+    // Ids de estadosReporte del módulo (tipoReporte 16 requerimiento, 17 intento, 18 solicitud a bodega)
+    public static class TintaEstados
+    {
+        public const int RequerimientoCerrada = 45;
+        public const int RequerimientoCancelada = 47;
+
+        public const int SolicitudEntregada = 55;
+    }
+
     public static class TintaHelper
     {
         public const string MensajeUsuarioInvalido = "usuario no existe o está inactivo";
@@ -25,5 +35,33 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
         // Texto vacío o solo espacios se guarda como null
         public static string? Limpiar(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+        // procesoImpresora guarda los pliegos como texto
+        public static decimal? ConvertirPliegos(string? texto) =>
+            decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out var pliegos) ? pliegos : null;
+
+        // material.idMaterial usa otra intercalación (SQL_Latin1_General_CP1_CI_AS) que procesoOf.idMaterial,
+        // por eso se consulta aparte forzando la de la base
+        public static async Task<Dictionary<string, string>> ObtenerNombresMaterialAsync(base_nuevaContext context, IEnumerable<string?> idsMaterial)
+        {
+            var ids = idsMaterial
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Select(id => id!)
+                .Distinct()
+                .ToList();
+
+            if (ids.Count == 0)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return (await context.material
+                    .AsNoTracking()
+                    .Where(m => ids.Contains(EF.Functions.Collate(m.idMaterial, "Modern_Spanish_CI_AS")))
+                    .Select(m => new { m.idMaterial, m.nombreMaterial })
+                    .ToListAsync())
+                .GroupBy(m => m.idMaterial, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().nombreMaterial, StringComparer.OrdinalIgnoreCase);
+        }
     }
 }
