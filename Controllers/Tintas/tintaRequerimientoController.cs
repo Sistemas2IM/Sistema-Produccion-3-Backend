@@ -10,6 +10,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
     public class tintaRequerimientoController : ControllerBase
     {
         private const string TipoExistenciaLote = "Lote";
+        private const string TipoMaquinaImpresion = "impresion";
+        private const int MaxDiasCandidatos = 31;
 
         private readonly base_nuevaContext _context;
 
@@ -164,6 +166,108 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             }).ToList();
 
             return Ok(tarjetas);
+        }
+
+        // GET api/tintaRequerimiento/get/candidatos?desde=2026-12-01&hasta=2026-12-15&idMaquina=7&soloSinRequerimiento=false
+        [HttpGet("get/candidatos")]
+        public async Task<ActionResult<IEnumerable<TintaCandidatoDto>>> GetCandidatos(
+            [FromQuery] DateTime? desde,
+            [FromQuery] DateTime? hasta,
+            [FromQuery] int? idMaquina,
+            [FromQuery] bool soloSinRequerimiento = false)
+        {
+            if (desde == null || hasta == null)
+            {
+                return BadRequest(new { mensaje = "desde y hasta son requeridos" });
+            }
+
+            var inicio = desde.Value.Date;
+            var fin = hasta.Value.Date;
+            if (fin < inicio)
+            {
+                return BadRequest(new { mensaje = "hasta no puede ser anterior a desde" });
+            }
+            // Se cuentan ambos extremos: del 1 al 31 de un mes son 31 días
+            if ((fin - inicio).TotalDays + 1 > MaxDiasCandidatos)
+            {
+                return BadRequest(new { mensaje = $"El rango no puede ser mayor a {MaxDiasCandidatos} días" });
+            }
+            var finExclusivo = fin.AddDays(1);
+
+            // La fecha programada es fechaVencimiento, la misma que usan los filtros de los tableros
+            var procesos = _context.procesoOf
+                .AsNoTracking()
+                .Where(p => p.oF != null
+                    && p.tipoMaquinaSAP == TipoMaquinaImpresion
+                    && p.completada != true
+                    && p.cancelada != true
+                    && p.archivada != true
+                    && p.fechaVencimiento >= inicio
+                    && p.fechaVencimiento < finExclusivo);
+
+            if (idMaquina is int maquina)
+            {
+                procesos = procesos.Where(p => p.idTableroNavigation.idMaquina == maquina);
+            }
+            if (soloSinRequerimiento)
+            {
+                procesos = procesos.Where(p => !p.tintaRequerimiento.Any(r => !r.archivado));
+            }
+
+            var filas = await procesos
+                .OrderBy(p => p.fechaVencimiento)
+                .ThenBy(p => p.oF)
+                .ThenBy(p => p.idProceso)
+                .Select(p => new
+                {
+                    candidato = new TintaCandidatoDto
+                    {
+                        idProceso = p.idProceso,
+                        oF = p.oF!.Value,
+                        nombreProceso = p.nombreTarjeta,
+                        clienteOf = p.oFNavigation.clienteOf,
+                        productoOf = p.oFNavigation.productoOf,
+                        idMaquina = p.idTableroNavigation.idMaquina,
+                        nombreMaquina = p.idTableroNavigation.idMaquinaNavigation.nombreMaquina,
+                        fechaProgramada = p.fechaVencimiento,
+                        idMaterial = p.idMaterial,
+                        tintasProceso = p.procesoImpresora
+                            .OrderByDescending(i => i.idProcesoImpresora)
+                            .Select(i => i.tintas)
+                            .FirstOrDefault(),
+                        requerimientos = p.tintaRequerimiento
+                            .Where(r => !r.archivado)
+                            .OrderBy(r => r.idRequerimiento)
+                            .Select(r => new TintaCandidatoRequerimientoDto
+                            {
+                                idRequerimiento = r.idRequerimiento,
+                                idColor = r.idColor,
+                                codigoColor = r.idColorNavigation.codigo,
+                                idEstado = r.idEstado,
+                                nombreEstado = r.idEstadoNavigation.nombreEstado
+                            })
+                            .ToList()
+                    },
+                    pliegosTexto = p.procesoImpresora
+                        .OrderByDescending(i => i.idProcesoImpresora)
+                        .Select(i => i.cantidadPliegosImprimir)
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            var nombresMaterial = await TintaHelper.ObtenerNombresMaterialAsync(_context, filas.Select(x => x.candidato.idMaterial));
+
+            var candidatos = filas.Select(x =>
+            {
+                x.candidato.pliegos = TintaHelper.ConvertirPliegos(x.pliegosTexto);
+                if (x.candidato.idMaterial != null && nombresMaterial.TryGetValue(x.candidato.idMaterial, out var nombre))
+                {
+                    x.candidato.nombreMaterial = nombre;
+                }
+                return x.candidato;
+            }).ToList();
+
+            return Ok(candidatos);
         }
     }
 }
