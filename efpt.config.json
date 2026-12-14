@@ -59,6 +59,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[bitacoraGira]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[bitacoraRequerimientoTinta]",
          "ObjectType": 0
       },
@@ -112,6 +116,10 @@
       },
       {
          "Name": "[dbo].[certificadoCalidad_Log]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[checklistVehiculo]",
          "ObjectType": 0
       },
       {
@@ -251,11 +259,39 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[gastoGira]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[gestionEntregaPt]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[gestionLogistica]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[giraGestion]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[giraRuta]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[historialVencimientoOf]",
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[horarioGestion]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[horariosOperativos]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[incidenciaGira]",
          "ObjectType": 0
       },
       {
@@ -292,6 +328,10 @@
       },
       {
          "Name": "[dbo].[infoMaquinaTroqueladora]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[liquidacionGira]",
          "ObjectType": 0
       },
       {
@@ -379,6 +419,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[motivoNoRealizada]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[notasOf]",
          "ObjectType": 0
       },
@@ -388,6 +432,10 @@
       },
       {
          "Name": "[dbo].[oV]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[parametroLogistica]",
          "ObjectType": 0
       },
       {
@@ -483,6 +531,14 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[restriccionCirculacion]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[revisionVehiculoGira]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[rol]",
          "ObjectType": 0
       },
@@ -516,6 +572,10 @@
       },
       {
          "Name": "[dbo].[subtipoDefecto]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[subtipoGestionLogistica]",
          "ObjectType": 0
       },
       {
@@ -635,6 +695,14 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[tipoGestionLogistica]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[tipoIncidenciaLogistica]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[tipoReporte]",
          "ObjectType": 0
       },
@@ -685,6 +753,14 @@
       {
          "Name": "[dbo].[variableUnidadMedida]",
          "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[vehiculo]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[vw_balanceLoteTinta]",
+         "ObjectType": 3
       },
       {
          "Name": "[dbo].[vw_existenciaTinta]",

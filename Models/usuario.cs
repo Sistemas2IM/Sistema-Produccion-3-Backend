@@ -76,6 +76,9 @@ public partial class usuario
     public virtual ICollection<bitacoraCaso> bitacoraCaso { get; set; } = new List<bitacoraCaso>();
 
     [InverseProperty("usuarioNavigation")]
+    public virtual ICollection<bitacoraGira> bitacoraGira { get; set; } = new List<bitacoraGira>();
+
+    [InverseProperty("usuarioNavigation")]
     public virtual ICollection<bitacoraRequerimientoTinta> bitacoraRequerimientoTinta { get; set; } = new List<bitacoraRequerimientoTinta>();
 
     [InverseProperty("actualizadoPorNavigation")]
@@ -148,6 +151,36 @@ public partial class usuario
     public virtual ICollection<flagDocumento> flagDocumentoremovidoPorNavigation { get; set; } = new List<flagDocumento>();
 
     [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<gastoGira> gastoGira { get; set; } = new List<gastoGira>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<gestionLogistica> gestionLogisticaactualizadoPorNavigation { get; set; } = new List<gestionLogistica>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<gestionLogistica> gestionLogisticaregistradoPorNavigation { get; set; } = new List<gestionLogistica>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<giraGestion> giraGestionactualizadoPorNavigation { get; set; } = new List<giraGestion>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<giraGestion> giraGestionregistradoPorNavigation { get; set; } = new List<giraGestion>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<giraRuta> giraRutaactualizadoPorNavigation { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("cargadoPorNavigation")]
+    public virtual ICollection<giraRuta> giraRutacargadoPorNavigation { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("motoristaNavigation")]
+    public virtual ICollection<giraRuta> giraRutamotoristaNavigation { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<giraRuta> giraRutaregistradoPorNavigation { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("salidaAutorizadaPorNavigation")]
+    public virtual ICollection<giraRuta> giraRutasalidaAutorizadaPorNavigation { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("registradoPorNavigation")]
     public virtual ICollection<historialVencimientoOf> historialVencimientoOf { get; set; } = new List<historialVencimientoOf>();
 
     [InverseProperty("operadorNavigation")]
@@ -165,6 +198,27 @@ public partial class usuario
     [InverseProperty("usuario")]
     public virtual rol idRolNavigation { get; set; }
 
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<incidenciaGira> incidenciaGiraactualizadoPorNavigation { get; set; } = new List<incidenciaGira>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<incidenciaGira> incidenciaGiraregistradoPorNavigation { get; set; } = new List<incidenciaGira>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<liquidacionGira> liquidacionGiraactualizadoPorNavigation { get; set; } = new List<liquidacionGira>();
+
+    [InverseProperty("autorizadoPorNavigation")]
+    public virtual ICollection<liquidacionGira> liquidacionGiraautorizadoPorNavigation { get; set; } = new List<liquidacionGira>();
+
+    [InverseProperty("recibidoPorNavigation")]
+    public virtual ICollection<liquidacionGira> liquidacionGirarecibidoPorNavigation { get; set; } = new List<liquidacionGira>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<liquidacionGira> liquidacionGiraregistradoPorNavigation { get; set; } = new List<liquidacionGira>();
+
+    [InverseProperty("revisadoPorNavigation")]
+    public virtual ICollection<liquidacionGira> liquidacionGirarevisadoPorNavigation { get; set; } = new List<liquidacionGira>();
+
     [InverseProperty("usuario")]
     public virtual ICollection<logCambiosOf> logCambiosOf { get; set; } = new List<logCambiosOf>();
 
@@ -176,6 +230,9 @@ public partial class usuario
 
     [InverseProperty("creadoPorNavigation")]
     public virtual ICollection<lotePliego> lotePliego { get; set; } = new List<lotePliego>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<parametroLogistica> parametroLogistica { get; set; } = new List<parametroLogistica>();
 
     [InverseProperty("usuarioNavigation")]
     public virtual ICollection<pausasMaquina> pausasMaquina { get; set; } = new List<pausasMaquina>();
@@ -335,4 +392,10 @@ public partial class usuario
 
     [InverseProperty("supervisorNavigation")]
     public virtual ICollection<validacionArranque> validacionArranquesupervisorNavigation { get; set; } = new List<validacionArranque>();
+
+    [InverseProperty("actualizadoPorNavigation")]
+    public virtual ICollection<vehiculo> vehiculoactualizadoPorNavigation { get; set; } = new List<vehiculo>();
+
+    [InverseProperty("registradoPorNavigation")]
+    public virtual ICollection<vehiculo> vehiculoregistradoPorNavigation { get; set; } = new List<vehiculo>();
 }

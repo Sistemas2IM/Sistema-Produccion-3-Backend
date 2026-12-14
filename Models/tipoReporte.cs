@@ -40,6 +40,18 @@ public partial class tipoReporte
     [InverseProperty("tipoDocumentoNavigation")]
     public virtual ICollection<flagTipoDocumento> flagTipoDocumento { get; set; } = new List<flagTipoDocumento>();
 
+    [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<gestionLogistica> gestionLogistica { get; set; } = new List<gestionLogistica>();
+
+    [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<giraGestion> giraGestion { get; set; } = new List<giraGestion>();
+
+    [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<giraRuta> giraRuta { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("tipoReporteNavigation")]
+    public virtual ICollection<incidenciaGira> incidenciaGira { get; set; } = new List<incidenciaGira>();
+
     [InverseProperty("tipoDocumentoNavigation")]
     public virtual ICollection<procesoOf> procesoOf { get; set; } = new List<procesoOf>();
 

@@ -85,6 +85,9 @@ public partial class entregasProductoTerminado
     [InverseProperty("idEntregaPtNavigation")]
     public virtual ICollection<detalleEntrega> detalleEntrega { get; set; } = new List<detalleEntrega>();
 
+    [InverseProperty("idEntregaPtNavigation")]
+    public virtual ICollection<gestionEntregaPt> gestionEntregaPt { get; set; } = new List<gestionEntregaPt>();
+
     [ForeignKey("idEstadoReporte")]
     [InverseProperty("entregasProductoTerminado")]
     public virtual estadosReporte idEstadoReporteNavigation { get; set; }

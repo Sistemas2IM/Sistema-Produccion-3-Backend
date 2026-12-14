@@ -29,6 +29,12 @@ public partial class estadosReporte
     public virtual ICollection<bitacoraCaso> bitacoraCasoestadoNuevoNavigation { get; set; } = new List<bitacoraCaso>();
 
     [InverseProperty("estadoAnteriorNavigation")]
+    public virtual ICollection<bitacoraGira> bitacoraGiraestadoAnteriorNavigation { get; set; } = new List<bitacoraGira>();
+
+    [InverseProperty("estadoNuevoNavigation")]
+    public virtual ICollection<bitacoraGira> bitacoraGiraestadoNuevoNavigation { get; set; } = new List<bitacoraGira>();
+
+    [InverseProperty("estadoAnteriorNavigation")]
     public virtual ICollection<bitacoraRequerimientoTinta> bitacoraRequerimientoTintaestadoAnteriorNavigation { get; set; } = new List<bitacoraRequerimientoTinta>();
 
     [InverseProperty("estadoNuevoNavigation")]
@@ -48,6 +54,18 @@ public partial class estadosReporte
 
     [InverseProperty("estadoNavigation")]
     public virtual ICollection<fichaTecnicaProcesos> fichaTecnicaProcesos { get; set; } = new List<fichaTecnicaProcesos>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<gestionLogistica> gestionLogistica { get; set; } = new List<gestionLogistica>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<giraGestion> giraGestion { get; set; } = new List<giraGestion>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<giraRuta> giraRuta { get; set; } = new List<giraRuta>();
+
+    [InverseProperty("idEstadoNavigation")]
+    public virtual ICollection<incidenciaGira> incidenciaGira { get; set; } = new List<incidenciaGira>();
 
     [InverseProperty("idEstadoReporteNavigation")]
     public virtual ICollection<reportesDeOperadores> reportesDeOperadores { get; set; } = new List<reportesDeOperadores>();

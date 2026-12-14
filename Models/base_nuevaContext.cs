@@ -31,6 +31,8 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<bitacoraCaso> bitacoraCaso { get; set; }
 
+    public virtual DbSet<bitacoraGira> bitacoraGira { get; set; }
+
     public virtual DbSet<bitacoraRequerimientoTinta> bitacoraRequerimientoTinta { get; set; }
 
     public virtual DbSet<bobinasAsignadas> bobinasAsignadas { get; set; }
@@ -58,6 +60,8 @@ public partial class base_nuevaContext : DbContext
     public virtual DbSet<certificadoCalidad> certificadoCalidad { get; set; }
 
     public virtual DbSet<certificadoCalidad_Log> certificadoCalidad_Log { get; set; }
+
+    public virtual DbSet<checklistVehiculo> checklistVehiculo { get; set; }
 
     public virtual DbSet<componenteProduccion> componenteProduccion { get; set; }
 
@@ -127,9 +131,23 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<formulacionTinta> formulacionTinta { get; set; }
 
+    public virtual DbSet<gastoGira> gastoGira { get; set; }
+
+    public virtual DbSet<gestionEntregaPt> gestionEntregaPt { get; set; }
+
+    public virtual DbSet<gestionLogistica> gestionLogistica { get; set; }
+
+    public virtual DbSet<giraGestion> giraGestion { get; set; }
+
+    public virtual DbSet<giraRuta> giraRuta { get; set; }
+
     public virtual DbSet<historialVencimientoOf> historialVencimientoOf { get; set; }
 
+    public virtual DbSet<horarioGestion> horarioGestion { get; set; }
+
     public virtual DbSet<horariosOperativos> horariosOperativos { get; set; }
+
+    public virtual DbSet<incidenciaGira> incidenciaGira { get; set; }
 
     public virtual DbSet<indisponibilidadMaquinas> indisponibilidadMaquinas { get; set; }
 
@@ -148,6 +166,8 @@ public partial class base_nuevaContext : DbContext
     public virtual DbSet<infoMaquinaPreprensa> infoMaquinaPreprensa { get; set; }
 
     public virtual DbSet<infoMaquinaTroqueladora> infoMaquinaTroqueladora { get; set; }
+
+    public virtual DbSet<liquidacionGira> liquidacionGira { get; set; }
 
     public virtual DbSet<listaDeOperaciones> listaDeOperaciones { get; set; }
 
@@ -185,11 +205,15 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<motivoConciliacion> motivoConciliacion { get; set; }
 
+    public virtual DbSet<motivoNoRealizada> motivoNoRealizada { get; set; }
+
     public virtual DbSet<notasOf> notasOf { get; set; }
 
     public virtual DbSet<oV> oV { get; set; }
 
     public virtual DbSet<operaciones> operaciones { get; set; }
+
+    public virtual DbSet<parametroLogistica> parametroLogistica { get; set; }
 
     public virtual DbSet<pausasMaquina> pausasMaquina { get; set; }
 
@@ -237,6 +261,10 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<resolucionCalidad> resolucionCalidad { get; set; }
 
+    public virtual DbSet<restriccionCirculacion> restriccionCirculacion { get; set; }
+
+    public virtual DbSet<revisionVehiculoGira> revisionVehiculoGira { get; set; }
+
     public virtual DbSet<rol> rol { get; set; }
 
     public virtual DbSet<seccionDocumento> seccionDocumento { get; set; }
@@ -254,6 +282,8 @@ public partial class base_nuevaContext : DbContext
     public virtual DbSet<subModulo> subModulo { get; set; }
 
     public virtual DbSet<subtipoDefecto> subtipoDefecto { get; set; }
+
+    public virtual DbSet<subtipoGestionLogistica> subtipoGestionLogistica { get; set; }
 
     public virtual DbSet<tableroFlag> tableroFlag { get; set; }
 
@@ -311,6 +341,10 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<tipoEventoBitacora> tipoEventoBitacora { get; set; }
 
+    public virtual DbSet<tipoGestionLogistica> tipoGestionLogistica { get; set; }
+
+    public virtual DbSet<tipoIncidenciaLogistica> tipoIncidenciaLogistica { get; set; }
+
     public virtual DbSet<tipoReporte> tipoReporte { get; set; }
 
     public virtual DbSet<transferenciaProceso> transferenciaProceso { get; set; }
@@ -336,6 +370,10 @@ public partial class base_nuevaContext : DbContext
     public virtual DbSet<variableUnidadMedida> variableUnidadMedida { get; set; }
 
     public virtual DbSet<variablesTecnicas> variablesTecnicas { get; set; }
+
+    public virtual DbSet<vehiculo> vehiculo { get; set; }
+
+    public virtual DbSet<vw_balanceLoteTinta> vw_balanceLoteTinta { get; set; }
 
     public virtual DbSet<vw_existenciaTinta> vw_existenciaTinta { get; set; }
 
@@ -483,6 +521,40 @@ public partial class base_nuevaContext : DbContext
                     {
                         j.HasKey("idBitacora", "idAnexo");
                     });
+        });
+
+        modelBuilder.Entity<bitacoraGira>(entity =>
+        {
+            entity.HasKey(e => e.idEvento).HasName("PK_BITACORA_GIRA");
+
+            entity.HasIndex(e => e.uuidDispositivo, "BITACORA_GIRA_UUID_UQ")
+                .IsUnique()
+                .HasFilter("([uuidDispositivo] IS NOT NULL)");
+
+            entity.Property(e => e.fecha)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_BITACORA_GIRA_FECHA");
+            entity.Property(e => e.usuario).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.estadoAnteriorNavigation).WithMany(p => p.bitacoraGiraestadoAnteriorNavigation).HasConstraintName("FK_BITACORA_GIRA_ESTADO_ANTERIOR");
+
+            entity.HasOne(d => d.estadoNuevoNavigation).WithMany(p => p.bitacoraGiraestadoNuevoNavigation).HasConstraintName("FK_BITACORA_GIRA_ESTADO_NUEVO");
+
+            entity.HasOne(d => d.idGiraNavigation).WithMany(p => p.bitacoraGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_GIRA_GIRA");
+
+            entity.HasOne(d => d.idGiraGestionNavigation).WithMany(p => p.bitacoraGira).HasConstraintName("FK_BITACORA_GIRA_PARADA");
+
+            entity.HasOne(d => d.idIncidenciaNavigation).WithMany(p => p.bitacoraGira).HasConstraintName("FK_BITACORA_GIRA_INCIDENCIA");
+
+            entity.HasOne(d => d.idTipoEventoNavigation).WithMany(p => p.bitacoraGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_GIRA_TIPO_EVENTO");
+
+            entity.HasOne(d => d.usuarioNavigation).WithMany(p => p.bitacoraGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_GIRA_USUARIO");
         });
 
         modelBuilder.Entity<bitacoraRequerimientoTinta>(entity =>
@@ -686,6 +758,15 @@ public partial class base_nuevaContext : DbContext
             entity.Property(e => e.elaboradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
             entity.Property(e => e.fechaLog).HasDefaultValueSql("(getdate())");
             entity.Property(e => e.tipoAccion).HasDefaultValue("UPDATE");
+        });
+
+        modelBuilder.Entity<checklistVehiculo>(entity =>
+        {
+            entity.HasKey(e => e.idItem).HasName("PK_CHECKLIST_VEHICULO");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_CHECKLIST_VEHICULO_ACTIVO");
         });
 
         modelBuilder.Entity<componenteProduccion>(entity =>
@@ -1171,6 +1252,167 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.idFichaProcesoNavigation).WithMany(p => p.formulacionTinta).HasConstraintName("FK_FICHA_FORMULACION_TINTA");
         });
 
+        modelBuilder.Entity<gastoGira>(entity =>
+        {
+            entity.HasKey(e => e.idGasto).HasName("PK_GASTO_GIRA");
+
+            entity.HasIndex(e => e.uuidDispositivo, "GASTO_UUID_UQ")
+                .IsUnique()
+                .HasFilter("([uuidDispositivo] IS NOT NULL)");
+
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GASTO_GIRA_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.idGiraNavigation).WithMany(p => p.gastoGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GASTO_GIRA");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.gastoGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GASTO_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<gestionEntregaPt>(entity =>
+        {
+            entity.HasKey(e => new { e.idGestion, e.idEntregaPt }).HasName("PK_GESTION_ENTREGA_PT");
+
+            entity.HasOne(d => d.idEntregaPtNavigation).WithMany(p => p.gestionEntregaPt)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GESTION_ENTREGA_PT");
+
+            entity.HasOne(d => d.idGestionNavigation).WithMany(p => p.gestionEntregaPt)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GESTION_ENTREGA_GESTION");
+        });
+
+        modelBuilder.Entity<gestionLogistica>(entity =>
+        {
+            entity.HasKey(e => e.idGestion).HasName("PK_GESTION_LOGISTICA");
+
+            entity.HasIndex(e => new { e.sapObjType, e.sapDocEntry }, "SAP_GESTION_IDX").HasFilter("([sapDocEntry] IS NOT NULL)");
+
+            entity.Property(e => e.aceptaCheque).HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_CHEQUE");
+            entity.Property(e => e.aceptaEfectivo).HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_EFECTIVO");
+            entity.Property(e => e.aceptaTransferencia).HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_TRANSFERENCIA");
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.archivado).HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_ARCHIVADO");
+            entity.Property(e => e.cancelado).HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_CANCELADO");
+            entity.Property(e => e.capturaManual).HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_MANUAL");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_FECHA");
+            entity.Property(e => e.modalidadSalida)
+                .HasDefaultValue("Gira")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GESTION_MODALIDAD_SALIDA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.gestionLogisticaactualizadoPorNavigation).HasConstraintName("FK_GESTION_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.gestionLogistica)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GESTION_ESTADO");
+
+            entity.HasOne(d => d.idSubtipoNavigation).WithMany(p => p.gestionLogistica).HasConstraintName("FK_GESTION_SUBTIPO");
+
+            entity.HasOne(d => d.idTipoGestionNavigation).WithMany(p => p.gestionLogistica)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GESTION_TIPO");
+
+            entity.HasOne(d => d.idVehiculoMantenimientoNavigation).WithMany(p => p.gestionLogistica).HasConstraintName("FK_GESTION_VEHICULO_MANT");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.gestionLogisticaregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GESTION_REGISTRADO_POR");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.gestionLogistica)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GESTION_TIPO_REPORTE");
+        });
+
+        modelBuilder.Entity<giraGestion>(entity =>
+        {
+            entity.HasKey(e => e.idGiraGestion).HasName("PK_GIRA_GESTION");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.cargada).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_GESTION_CARGADA");
+            entity.Property(e => e.documentoFaltante).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_GESTION_DOC_FALTANTE");
+            entity.Property(e => e.documentoVerificado).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_GESTION_DOC_VERIFICADO");
+            entity.Property(e => e.entregaParcial).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_GESTION_PARCIAL");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_GESTION_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.giraGestionactualizadoPorNavigation).HasConstraintName("FK_GIRA_GESTION_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.giraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_GESTION_ESTADO");
+
+            entity.HasOne(d => d.idGestionNavigation).WithMany(p => p.giraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_GESTION_GESTION");
+
+            entity.HasOne(d => d.idGiraNavigation).WithMany(p => p.giraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_GESTION_GIRA");
+
+            entity.HasOne(d => d.idMotivoNoRealizadaNavigation).WithMany(p => p.giraGestion).HasConstraintName("FK_GIRA_GESTION_MOTIVO");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.giraGestionregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_GESTION_REGISTRADO_POR");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.giraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_GESTION_TIPO_REPORTE");
+        });
+
+        modelBuilder.Entity<giraRuta>(entity =>
+        {
+            entity.HasKey(e => e.idGira).HasName("PK_GIRA_RUTA");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.archivado).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_ARCHIVADO");
+            entity.Property(e => e.cancelado).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_CANCELADO");
+            entity.Property(e => e.cargadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_FECHA");
+            entity.Property(e => e.fondoCajaChica).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_FONDO");
+            entity.Property(e => e.motorista).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.salidaAutorizadaPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.giraRutaactualizadoPorNavigation).HasConstraintName("FK_GIRA_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.cargadoPorNavigation).WithMany(p => p.giraRutacargadoPorNavigation).HasConstraintName("FK_GIRA_CARGADO_POR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.giraRuta)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_ESTADO");
+
+            entity.HasOne(d => d.idVehiculoNavigation).WithMany(p => p.giraRuta)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_VEHICULO");
+
+            entity.HasOne(d => d.motoristaNavigation).WithMany(p => p.giraRutamotoristaNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_MOTORISTA");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.giraRutaregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_REGISTRADO_POR");
+
+            entity.HasOne(d => d.salidaAutorizadaPorNavigation).WithMany(p => p.giraRutasalidaAutorizadaPorNavigation).HasConstraintName("FK_GIRA_SALIDA_AUTORIZADA");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.giraRuta)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GIRA_TIPO_REPORTE");
+        });
+
         modelBuilder.Entity<historialVencimientoOf>(entity =>
         {
             entity.HasKey(e => e.idHistorial).HasName("PK_HISTORIALVENCIMIENTOOF");
@@ -1187,6 +1429,15 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.historialVencimientoOf).HasConstraintName("FK_HISTVENC_REGISTRADO_POR");
         });
 
+        modelBuilder.Entity<horarioGestion>(entity =>
+        {
+            entity.HasKey(e => e.idHorario).HasName("PK_HORARIO_GESTION");
+
+            entity.HasOne(d => d.idGestionNavigation).WithMany(p => p.horarioGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_HORARIO_GESTION_GESTION");
+        });
+
         modelBuilder.Entity<horariosOperativos>(entity =>
         {
             entity.HasKey(e => e.idHorario).HasName("PK__horarios__DE60F33AFA2D1D3E");
@@ -1200,6 +1451,47 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.idMaquinaNavigation).WithMany(p => p.horariosOperativos).HasConstraintName("FK_MAQUINA_HORARIO");
 
             entity.HasOne(d => d.operadorNavigation).WithMany(p => p.horariosOperativos).HasConstraintName("FK_HORARIO_USER");
+        });
+
+        modelBuilder.Entity<incidenciaGira>(entity =>
+        {
+            entity.HasKey(e => e.idIncidencia).HasName("PK_INCIDENCIA_GIRA");
+
+            entity.HasIndex(e => e.uuidDispositivo, "INCIDENCIA_UUID_UQ")
+                .IsUnique()
+                .HasFilter("([uuidDispositivo] IS NOT NULL)");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.archivado).HasAnnotation("Relational:DefaultConstraintName", "DF_INCIDENCIA_ARCHIVADO");
+            entity.Property(e => e.cancelado).HasAnnotation("Relational:DefaultConstraintName", "DF_INCIDENCIA_CANCELADO");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_INCIDENCIA_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.incidenciaGiraactualizadoPorNavigation).HasConstraintName("FK_INCIDENCIA_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.idEstadoNavigation).WithMany(p => p.incidenciaGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_INCIDENCIA_ESTADO");
+
+            entity.HasOne(d => d.idGiraNavigation).WithMany(p => p.incidenciaGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_INCIDENCIA_GIRA");
+
+            entity.HasOne(d => d.idGiraGestionNavigation).WithMany(p => p.incidenciaGira).HasConstraintName("FK_INCIDENCIA_GIRA_GESTION");
+
+            entity.HasOne(d => d.idTipoIncidenciaNavigation).WithMany(p => p.incidenciaGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_INCIDENCIA_TIPO");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.incidenciaGiraregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_INCIDENCIA_REGISTRADO_POR");
+
+            entity.HasOne(d => d.tipoReporteNavigation).WithMany(p => p.incidenciaGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_INCIDENCIA_TIPO_REPORTE");
         });
 
         modelBuilder.Entity<indisponibilidadMaquinas>(entity =>
@@ -1303,6 +1595,38 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.idMaquinaNavigation).WithOne(p => p.infoMaquinaTroqueladora)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_infoTroqueladora_maquinas");
+        });
+
+        modelBuilder.Entity<liquidacionGira>(entity =>
+        {
+            entity.HasKey(e => e.idGira).HasName("PK_LIQUIDACION_GIRA");
+
+            entity.Property(e => e.idGira).ValueGeneratedNever();
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.autorizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_LIQUIDACION_FECHA");
+            entity.Property(e => e.recibidoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.revisadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.valoresRecibidos).HasAnnotation("Relational:DefaultConstraintName", "DF_LIQUIDACION_RECIBIDOS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.liquidacionGiraactualizadoPorNavigation).HasConstraintName("FK_LIQUIDACION_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.autorizadoPorNavigation).WithMany(p => p.liquidacionGiraautorizadoPorNavigation).HasConstraintName("FK_LIQUIDACION_AUTORIZADO_POR");
+
+            entity.HasOne(d => d.idGiraNavigation).WithOne(p => p.liquidacionGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_LIQUIDACION_GIRA");
+
+            entity.HasOne(d => d.recibidoPorNavigation).WithMany(p => p.liquidacionGirarecibidoPorNavigation).HasConstraintName("FK_LIQUIDACION_RECIBIDO_POR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.liquidacionGiraregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_LIQUIDACION_REGISTRADO_POR");
+
+            entity.HasOne(d => d.revisadoPorNavigation).WithMany(p => p.liquidacionGirarevisadoPorNavigation).HasConstraintName("FK_LIQUIDACION_REVISADO_POR");
         });
 
         modelBuilder.Entity<listaDeOperaciones>(entity =>
@@ -1545,6 +1869,15 @@ public partial class base_nuevaContext : DbContext
             entity.Property(e => e.activo).HasDefaultValue(true);
         });
 
+        modelBuilder.Entity<motivoNoRealizada>(entity =>
+        {
+            entity.HasKey(e => e.idMotivo).HasName("PK_MOTIVO_NO_REALIZADA");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_MOTIVO_NO_REALIZADA_ACTIVO");
+        });
+
         modelBuilder.Entity<notasOf>(entity =>
         {
             entity.HasKey(e => e.idComentario).HasName("PK__notasOf__C74515DAC72B3FC2");
@@ -1580,6 +1913,15 @@ public partial class base_nuevaContext : DbContext
             entity.Property(e => e.tipoOperacion).UseCollation("SQL_Latin1_General_CP1_CI_AS");
 
             entity.HasOne(d => d.familiaMaquinaNavigation).WithMany(p => p.operaciones).HasConstraintName("FK_FAMILIA_MAQUINA");
+        });
+
+        modelBuilder.Entity<parametroLogistica>(entity =>
+        {
+            entity.HasKey(e => e.clave).HasName("PK_PARAMETRO_LOGISTICA");
+
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.parametroLogistica).HasConstraintName("FK_PARAMETRO_LOGISTICA_ACTUALIZADO_POR");
         });
 
         modelBuilder.Entity<pausasMaquina>(entity =>
@@ -2049,6 +2391,28 @@ public partial class base_nuevaContext : DbContext
             entity.Property(e => e.implicaCosto).HasDefaultValue(true);
         });
 
+        modelBuilder.Entity<restriccionCirculacion>(entity =>
+        {
+            entity.HasKey(e => e.idRestriccion).HasName("PK_RESTRICCION_CIRCULACION");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_RESTRICCION_ACTIVO");
+        });
+
+        modelBuilder.Entity<revisionVehiculoGira>(entity =>
+        {
+            entity.HasKey(e => e.idRevision).HasName("PK_REVISION_VEHICULO_GIRA");
+
+            entity.HasOne(d => d.idGiraNavigation).WithMany(p => p.revisionVehiculoGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_REVISION_GIRA");
+
+            entity.HasOne(d => d.idItemNavigation).WithMany(p => p.revisionVehiculoGira)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_REVISION_ITEM");
+        });
+
         modelBuilder.Entity<rol>(entity =>
         {
             entity.HasKey(e => e.idRol).HasName("PK_ROL");
@@ -2148,6 +2512,19 @@ public partial class base_nuevaContext : DbContext
             entity.Property(e => e.activo).HasDefaultValue(true);
 
             entity.HasOne(d => d.idCategoriaNavigation).WithMany(p => p.subtipoDefecto).HasConstraintName("FK_SUBTIPO_CATEGORIA");
+        });
+
+        modelBuilder.Entity<subtipoGestionLogistica>(entity =>
+        {
+            entity.HasKey(e => e.idSubtipo).HasName("PK_SUBTIPO_GESTION_LOGISTICA");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_SUBTIPO_GESTION_ACTIVO");
+
+            entity.HasOne(d => d.idTipoGestionNavigation).WithMany(p => p.subtipoGestionLogistica)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SUBTIPO_GESTION_TIPO");
         });
 
         modelBuilder.Entity<tableroFlag>(entity =>
@@ -2826,6 +3203,26 @@ public partial class base_nuevaContext : DbContext
             entity.Property(e => e.activo).HasDefaultValue(true);
         });
 
+        modelBuilder.Entity<tipoGestionLogistica>(entity =>
+        {
+            entity.HasKey(e => e.idTipoGestion).HasName("PK_TIPO_GESTION_LOGISTICA");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TIPO_GESTION_ACTIVO");
+            entity.Property(e => e.llevaPeso).HasAnnotation("Relational:DefaultConstraintName", "DF_TIPO_GESTION_PESO");
+            entity.Property(e => e.permiteManual).HasAnnotation("Relational:DefaultConstraintName", "DF_TIPO_GESTION_MANUAL");
+        });
+
+        modelBuilder.Entity<tipoIncidenciaLogistica>(entity =>
+        {
+            entity.HasKey(e => e.idTipoIncidencia).HasName("PK_TIPO_INCIDENCIA_LOGISTICA");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_TIPO_INCIDENCIA_ACTIVO");
+        });
+
         modelBuilder.Entity<tipoReporte>(entity =>
         {
             entity.HasKey(e => e.idTipoReporte).HasName("PK_TIPOREPORTE");
@@ -3027,6 +3424,32 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.idSeccionNavigation).WithMany(p => p.variablesTecnicas).HasConstraintName("FK_VARIABLE_SECCION");
 
             entity.HasOne(d => d.tipoProcesoNavigation).WithMany(p => p.variablesTecnicas).HasConstraintName("FK_VARAIBLE_PROCESO");
+        });
+
+        modelBuilder.Entity<vehiculo>(entity =>
+        {
+            entity.HasKey(e => e.idVehiculo).HasName("PK_VEHICULO");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_VEHICULO_ACTIVO");
+            entity.Property(e => e.actualizadoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.fechaRegistro)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_VEHICULO_FECHA");
+            entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.restringido).HasAnnotation("Relational:DefaultConstraintName", "DF_VEHICULO_RESTRINGIDO");
+
+            entity.HasOne(d => d.actualizadoPorNavigation).WithMany(p => p.vehiculoactualizadoPorNavigation).HasConstraintName("FK_VEHICULO_ACTUALIZADO_POR");
+
+            entity.HasOne(d => d.registradoPorNavigation).WithMany(p => p.vehiculoregistradoPorNavigation)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_VEHICULO_REGISTRADO_POR");
+        });
+
+        modelBuilder.Entity<vw_balanceLoteTinta>(entity =>
+        {
+            entity.ToView("vw_balanceLoteTinta");
         });
 
         modelBuilder.Entity<vw_existenciaTinta>(entity =>
