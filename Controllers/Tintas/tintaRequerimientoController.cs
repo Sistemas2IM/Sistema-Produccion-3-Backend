@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Sistema_Produccion_3_Backend.DTO.Tintas;
 using Sistema_Produccion_3_Backend.Models;
@@ -282,6 +283,177 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             }
 
             return Ok(detalle);
+        }
+
+        // POST api/tintaRequerimiento/post/batch
+        [HttpPost("post/batch")]
+        public async Task<IActionResult> PostTintaRequerimientoBatch(AddTintaRequerimientoBatchDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.requerimientos is not { Count: > 0 } requerimientos)
+            {
+                return BadRequest(new { mensaje = "requerimientos debe tener al menos un elemento" });
+            }
+
+            // 1. Campos obligatorios y rangos de cada requerimiento
+            var errores = new List<string>();
+            for (var i = 0; i < requerimientos.Count; i++)
+            {
+                var r = requerimientos[i];
+                var campo = $"requerimientos[{i}]";
+                if (r == null)
+                {
+                    errores.Add($"{campo} viene vacío");
+                    continue;
+                }
+                if (r.oF == null) errores.Add($"{campo}.oF es requerido");
+                if (r.idProceso == null) errores.Add($"{campo}.idProceso es requerido");
+                if (r.idColor == null) errores.Add($"{campo}.idColor es requerido");
+                // La tabla exige cobertura > 0 (CK_TINTA_REQUERIMIENTO_COBERTURA)
+                if (r.coberturaPorcentaje is decimal cobertura && (cobertura <= 0 || cobertura > 100))
+                {
+                    errores.Add($"{campo}.coberturaPorcentaje debe ser mayor a 0 y como máximo 100");
+                }
+                if (r.cantidadEstimada < 0)
+                {
+                    errores.Add($"{campo}.cantidadEstimada no puede ser negativa");
+                }
+            }
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = "Hay datos inválidos en los requerimientos", errores });
+            }
+
+            // 2. Existencia de procesos, colores, referencias y formuladores (una consulta por tabla)
+            var idsProceso = requerimientos.Select(r => r.idProceso!.Value).Distinct().ToList();
+            var idsColor = requerimientos.Select(r => r.idColor!.Value).Distinct().ToList();
+            var idsReferencia = requerimientos.Where(r => r.idReferencia != null).Select(r => r.idReferencia!.Value).Distinct().ToList();
+            var formuladores = requerimientos.Select(r => TintaHelper.Limpiar(r.formulador)).OfType<string>().Distinct().ToList();
+
+            var ofPorProceso = await _context.procesoOf
+                .AsNoTracking()
+                .Where(p => idsProceso.Contains(p.idProceso))
+                .ToDictionaryAsync(p => p.idProceso, p => p.oF);
+            var coloresActivos = (await _context.tintaColor
+                .AsNoTracking()
+                .Where(c => idsColor.Contains(c.idColor) && c.activo)
+                .Select(c => c.idColor)
+                .ToListAsync()).ToHashSet();
+            var referenciasActivas = (await _context.tintaReferencia
+                .AsNoTracking()
+                .Where(r => idsReferencia.Contains(r.idReferencia) && r.activo)
+                .Select(r => r.idReferencia)
+                .ToListAsync()).ToHashSet();
+            var formuladoresActivos = (await _context.usuario
+                .AsNoTracking()
+                .Where(u => formuladores.Contains(u.user) && u.status == true)
+                .Select(u => u.user)
+                .ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            for (var i = 0; i < requerimientos.Count; i++)
+            {
+                var r = requerimientos[i];
+                var campo = $"requerimientos[{i}]";
+                if (!ofPorProceso.TryGetValue(r.idProceso!.Value, out var ofProceso))
+                {
+                    errores.Add($"{campo}: el proceso {r.idProceso} no existe");
+                }
+                else if (ofProceso != r.oF)
+                {
+                    errores.Add($"{campo}: el proceso {r.idProceso} no pertenece a la OF {r.oF}");
+                }
+                if (!coloresActivos.Contains(r.idColor!.Value))
+                {
+                    errores.Add($"{campo}: el color {r.idColor} no existe o está inactivo");
+                }
+                if (r.idReferencia is int idReferencia && !referenciasActivas.Contains(idReferencia))
+                {
+                    errores.Add($"{campo}: la referencia {idReferencia} no existe o está inactiva");
+                }
+                if (TintaHelper.Limpiar(r.formulador) is string formulador && !formuladoresActivos.Contains(formulador))
+                {
+                    errores.Add($"{campo}: el formulador {formulador} no existe o está inactivo");
+                }
+            }
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = "Hay datos inválidos en los requerimientos", errores });
+            }
+
+            // 3. Un proceso no puede tener dos requerimientos del mismo color, ni en la base ni dentro del lote enviado
+            var existentes = (await _context.tintaRequerimiento
+                    .AsNoTracking()
+                    .Where(r => idsProceso.Contains(r.idProceso) && idsColor.Contains(r.idColor))
+                    .Select(r => new { r.idRequerimiento, r.idProceso, r.idColor })
+                    .ToListAsync())
+                .ToDictionary(r => (r.idProceso, r.idColor), r => r.idRequerimiento);
+
+            var duplicados = requerimientos
+                .GroupBy(r => (idProceso: r.idProceso!.Value, idColor: r.idColor!.Value))
+                .Where(g => g.Count() > 1 || existentes.ContainsKey(g.Key))
+                .Select(g => new
+                {
+                    g.Key.idProceso,
+                    g.Key.idColor,
+                    // null cuando el duplicado está solo dentro de lo enviado
+                    idRequerimientoExistente = existentes.TryGetValue(g.Key, out var idExistente) ? idExistente : (int?)null
+                })
+                .ToList();
+            if (duplicados.Count > 0)
+            {
+                return Conflict(new { mensaje = "Ya existe un requerimiento con el mismo proceso y color", duplicados });
+            }
+
+            // 4. Requerimientos y su evento de creación; un solo SaveChanges los guarda en una transacción
+            var ahora = DateTime.Now;
+            var nuevos = requerimientos.Select(r =>
+            {
+                var requerimiento = new tintaRequerimiento
+                {
+                    oF = r.oF!.Value,
+                    idProceso = r.idProceso!.Value,
+                    idColor = r.idColor!.Value,
+                    idReferencia = r.idReferencia,
+                    coberturaPorcentaje = r.coberturaPorcentaje,
+                    cantidadEstimada = r.cantidadEstimada,
+                    formulador = TintaHelper.Limpiar(r.formulador),
+                    idEstado = TintaEstados.RequerimientoPendiente,
+                    tipoReporte = TintaEstados.TipoReporteRequerimiento,
+                    cancelado = false,
+                    archivado = false,
+                    registradoPor = usuario,
+                    fechaRegistro = ahora
+                };
+                requerimiento.bitacoraRequerimientoTinta.Add(new bitacoraRequerimientoTinta
+                {
+                    idTipoEvento = TintaEventos.Creacion,
+                    comentario = TintaHelper.Limpiar(r.comentarioEvento),
+                    estadoNuevo = TintaEstados.RequerimientoPendiente,
+                    usuario = usuario,
+                    fecha = ahora
+                });
+                return requerimiento;
+            }).ToList();
+
+            _context.tintaRequerimiento.AddRange(nuevos);
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+            {
+                // Respaldo del índice único PROCESO_COLOR_TINTA_REQUERIMIENTO_UQ si otro usuario lo creó al mismo tiempo
+                return Conflict(new { mensaje = "Otro usuario creó un requerimiento con el mismo proceso y color al mismo tiempo, actualice e intente de nuevo" });
+            }
+
+            var ids = nuevos.Select(r => r.idRequerimiento).ToList();
+            var mensaje = ids.Count == 1 ? "1 requerimiento creado." : $"{ids.Count} requerimientos creados.";
+            return StatusCode(StatusCodes.Status201Created, new { ids, message = mensaje });
         }
 
         // Detalle completo; también lo devuelven las acciones sobre el requerimiento. La bitácora se pide aparte (T17)

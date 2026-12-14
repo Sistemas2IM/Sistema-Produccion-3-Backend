@@ -7,10 +7,19 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
     // Ids de estadosReporte del módulo (tipoReporte 16 requerimiento, 17 intento, 18 solicitud a bodega)
     public static class TintaEstados
     {
+        public const int TipoReporteRequerimiento = 16;
+
+        public const int RequerimientoPendiente = 37;
         public const int RequerimientoCerrada = 45;
         public const int RequerimientoCancelada = 47;
 
         public const int SolicitudEntregada = 55;
+    }
+
+    // Ids de tipoEventoBitacora que usa la bitácora de requerimientos de tinta
+    public static class TintaEventos
+    {
+        public const int Creacion = 1;
     }
 
     public static class TintaHelper
