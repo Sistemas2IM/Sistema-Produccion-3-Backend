@@ -42,6 +42,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 .FirstOrDefaultAsync();
         }
 
+        // Carga el requerimiento (con seguimiento) y bloquea su fila hasta el commit: dos acciones sobre
+        // el mismo requerimiento se serializan aquí y la segunda ve el estado que dejó la primera.
+        // Debe llamarse dentro de una transacción.
+        public static Task<tintaRequerimiento?> BloquearRequerimientoAsync(base_nuevaContext context, int idRequerimiento) =>
+            context.tintaRequerimiento
+                .FromSqlInterpolated($"SELECT * FROM tintaRequerimiento WITH (UPDLOCK, HOLDLOCK) WHERE idRequerimiento = {idRequerimiento}")
+                .FirstOrDefaultAsync();
+
         // Texto vacío o solo espacios se guarda como null
         public static string? Limpiar(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 

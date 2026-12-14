@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -454,6 +455,224 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             var ids = nuevos.Select(r => r.idRequerimiento).ToList();
             var mensaje = ids.Count == 1 ? "1 requerimiento creado." : $"{ids.Count} requerimientos creados.";
             return StatusCode(StatusCodes.Status201Created, new { ids, message = mensaje });
+        }
+
+        // PUT api/tintaRequerimiento/put/104
+        [HttpPut("put/{id:int}")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> PutTintaRequerimiento(int id, UpdateTintaRequerimientoDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idEstadoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoEsperado es requerido" });
+            }
+            if (dto.eventos is not { Count: > 0 } eventos)
+            {
+                return BadRequest(new { mensaje = "eventos debe tener al menos un elemento" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual del requerimiento
+            var errores = new List<string>();
+            var estadosRequerimiento = (await _context.estadosReporte
+                .AsNoTracking()
+                .Where(e => e.tipoReporte == TintaEstados.TipoReporteRequerimiento)
+                .Select(e => e.idEstadoReporte)
+                .ToListAsync()).ToHashSet();
+
+            if (dto.idEstadoNuevo is int idEstadoNuevo)
+            {
+                if (idEstadoNuevo == TintaEstados.RequerimientoCerrada)
+                {
+                    errores.Add("Para cerrar el requerimiento (45 Cerrada) se usa el endpoint de cierre, no este");
+                }
+                else if (!estadosRequerimiento.Contains(idEstadoNuevo))
+                {
+                    errores.Add($"idEstadoNuevo {idEstadoNuevo} no es un estado de requerimiento de tinta");
+                }
+                if (dto.idEstadoPrevio is int idEstadoPrevio && !estadosRequerimiento.Contains(idEstadoPrevio))
+                {
+                    errores.Add($"idEstadoPrevio {idEstadoPrevio} no es un estado de requerimiento de tinta");
+                }
+            }
+
+            if (dto.datos is { } datos)
+            {
+                if (datos.coberturaPorcentaje is decimal cobertura && (cobertura <= 0 || cobertura > 100))
+                {
+                    errores.Add("datos.coberturaPorcentaje debe ser mayor a 0 y como máximo 100");
+                }
+                if (datos.cantidadEstimada < 0)
+                {
+                    errores.Add("datos.cantidadEstimada no puede ser negativa");
+                }
+            }
+
+            var tiposEvento = eventos.Where(e => e != null && e.idTipoEvento != null).Select(e => e.idTipoEvento!.Value).Distinct().ToList();
+            var tiposEventoActivos = (await _context.tipoEventoBitacora
+                .AsNoTracking()
+                .Where(t => tiposEvento.Contains(t.idTipoEvento) && t.activo)
+                .Select(t => t.idTipoEvento)
+                .ToListAsync()).ToHashSet();
+            var lotesEvento = eventos.Where(e => e?.idLote != null).Select(e => e!.idLote!.Value).Distinct().ToList();
+            var lotesExistentes = (await _context.tintaLote
+                .AsNoTracking()
+                .Where(l => lotesEvento.Contains(l.idLote))
+                .Select(l => l.idLote)
+                .ToListAsync()).ToHashSet();
+            var intentosEvento = eventos.Where(e => e?.idIntento != null).Select(e => e!.idIntento!.Value).Distinct().ToList();
+            var intentosDelRequerimiento = (await _context.tintaIntento
+                .AsNoTracking()
+                .Where(i => intentosEvento.Contains(i.idIntento) && i.idRequerimiento == id)
+                .Select(i => i.idIntento)
+                .ToListAsync()).ToHashSet();
+
+            for (var i = 0; i < eventos.Count; i++)
+            {
+                var evento = eventos[i];
+                var campo = $"eventos[{i}]";
+                if (evento == null)
+                {
+                    errores.Add($"{campo} viene vacío");
+                    continue;
+                }
+                if (evento.idTipoEvento is not int idTipoEvento)
+                {
+                    errores.Add($"{campo}.idTipoEvento es requerido");
+                }
+                else if (!tiposEventoActivos.Contains(idTipoEvento))
+                {
+                    errores.Add($"{campo}: el tipo de evento {idTipoEvento} no existe o está inactivo");
+                }
+                if (evento.estadoAnterior is int anterior && !estadosRequerimiento.Contains(anterior))
+                {
+                    errores.Add($"{campo}.estadoAnterior {anterior} no es un estado de requerimiento de tinta");
+                }
+                if (evento.estadoNuevo is int nuevo && !estadosRequerimiento.Contains(nuevo))
+                {
+                    errores.Add($"{campo}.estadoNuevo {nuevo} no es un estado de requerimiento de tinta");
+                }
+                if (evento.idLote is int idLote && !lotesExistentes.Contains(idLote))
+                {
+                    errores.Add($"{campo}: el lote {idLote} no existe");
+                }
+                if (evento.idIntento is int idIntento && !intentosDelRequerimiento.Contains(idIntento))
+                {
+                    errores.Add($"{campo}: el intento {idIntento} no es de este requerimiento");
+                }
+            }
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = "Hay datos inválidos en la solicitud", errores });
+            }
+
+            // 2. Con la fila bloqueada: estado esperado, archivado y datos que dependen del requerimiento
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var requerimiento = await TintaHelper.BloquearRequerimientoAsync(_context, id);
+            if (requerimiento == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró el requerimiento con el id {id}" });
+            }
+            if (requerimiento.archivado && dto.archivado != false)
+            {
+                return Conflict(new { mensaje = "El requerimiento está archivado; para modificarlo primero se debe desarchivar (archivado: false)" });
+            }
+            if (requerimiento.idEstado != idEstadoEsperado)
+            {
+                return Conflict(new
+                {
+                    mensaje = "El requerimiento cambió de estado; actualice e intente de nuevo",
+                    idEstadoActual = requerimiento.idEstado
+                });
+            }
+
+            if (dto.datos is { } nuevosDatos)
+            {
+                // Se exige activo solo si el valor cambia, para poder guardar sin tocar una referencia o formulador ya dados de baja
+                if (nuevosDatos.idReferencia is int idReferencia && idReferencia != requerimiento.idReferencia
+                    && !await _context.tintaReferencia.AnyAsync(r => r.idReferencia == idReferencia && r.activo))
+                {
+                    errores.Add($"datos: la referencia {idReferencia} no existe o está inactiva");
+                }
+
+                var formulador = TintaHelper.Limpiar(nuevosDatos.formulador);
+                if (formulador != null && !string.Equals(formulador, requerimiento.formulador, StringComparison.OrdinalIgnoreCase)
+                    && await TintaHelper.ObtenerUsuarioActivoAsync(_context, formulador) == null)
+                {
+                    errores.Add($"datos: el formulador {formulador} no existe o está inactivo");
+                }
+
+                if (nuevosDatos.idRecetaVersion is int idRecetaVersion)
+                {
+                    var colorReceta = await _context.tintaRecetaVersion
+                        .Where(v => v.idRecetaVersion == idRecetaVersion)
+                        .Select(v => (int?)v.idRecetaNavigation.idColor)
+                        .FirstOrDefaultAsync();
+                    if (colorReceta == null)
+                    {
+                        errores.Add($"datos: la versión de receta {idRecetaVersion} no existe");
+                    }
+                    else if (colorReceta != requerimiento.idColor)
+                    {
+                        errores.Add($"datos: la versión de receta {idRecetaVersion} es de otro color");
+                    }
+                }
+
+                if (errores.Count > 0)
+                {
+                    return BadRequest(new { mensaje = "Hay datos inválidos en la solicitud", errores });
+                }
+
+                requerimiento.idReferencia = nuevosDatos.idReferencia;
+                requerimiento.coberturaPorcentaje = nuevosDatos.coberturaPorcentaje;
+                requerimiento.cantidadEstimada = nuevosDatos.cantidadEstimada;
+                requerimiento.idRecetaVersion = nuevosDatos.idRecetaVersion;
+                requerimiento.formulador = formulador;
+            }
+
+            // 3. Estado, bajas lógicas y eventos
+            if (dto.idEstadoNuevo is int estadoNuevo)
+            {
+                requerimiento.idEstado = estadoNuevo;
+                requerimiento.idEstadoPrevio = dto.idEstadoPrevio;
+            }
+            if (dto.cancelado is bool cancelado)
+            {
+                requerimiento.cancelado = cancelado;
+            }
+            if (dto.archivado is bool archivado)
+            {
+                requerimiento.archivado = archivado;
+            }
+
+            var ahora = DateTime.Now;
+            requerimiento.actualizadoPor = usuario;
+            requerimiento.fechaActualizacion = ahora;
+
+            foreach (var evento in eventos)
+            {
+                _context.bitacoraRequerimientoTinta.Add(new bitacoraRequerimientoTinta
+                {
+                    idRequerimiento = id,
+                    idTipoEvento = evento.idTipoEvento!.Value,
+                    comentario = TintaHelper.Limpiar(evento.comentario),
+                    estadoAnterior = evento.estadoAnterior,
+                    estadoNuevo = evento.estadoNuevo,
+                    idIntento = evento.idIntento,
+                    idLote = evento.idLote,
+                    usuario = usuario,
+                    fecha = ahora
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await ObtenerDetalleAsync(id));
         }
 
         // Detalle completo; también lo devuelven las acciones sobre el requerimiento. La bitácora se pide aparte (T17)
