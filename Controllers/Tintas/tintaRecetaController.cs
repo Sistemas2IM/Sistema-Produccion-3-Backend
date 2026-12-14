@@ -100,5 +100,98 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
             return Ok(resultado);
         }
+
+        // GET api/tintaReceta/get/41
+        [HttpGet("get/{id:int}")]
+        public async Task<ActionResult<TintaRecetaDetalleDto>> GetTintaRecetaDetalle(int id)
+        {
+            var receta = await _context.tintaReceta
+                .AsNoTracking()
+                .Where(r => r.idReceta == id)
+                .Select(r => new TintaRecetaDetalleDto
+                {
+                    idReceta = r.idReceta,
+                    codigo = r.codigo,
+                    activa = r.activa,
+                    color = new TintaRequerimientoColorDto
+                    {
+                        idColor = r.idColor,
+                        codigo = r.idColorNavigation.codigo,
+                        hexadecimal = r.idColorNavigation.hexadecimal
+                    },
+                    versiones = r.tintaRecetaVersion
+                        .OrderByDescending(v => v.numero)
+                        .Select(v => new TintaRecetaVersionDetalleDto
+                        {
+                            idRecetaVersion = v.idRecetaVersion,
+                            numero = v.numero,
+                            activa = v.activa,
+                            idMaterial = v.idMaterial,
+                            nombreMaterial = v.idMaterialNavigation.nombreMaterial,
+                            cieL = v.cieL,
+                            cieA = v.cieA,
+                            cieB = v.cieB,
+                            nota = v.nota,
+                            registradoPor = v.registradoPor,
+                            nombreRegistradoPor = v.registradoPor == null ? null : v.registradoPorNavigation.nombres + " " + v.registradoPorNavigation.apellidos,
+                            fechaRegistro = v.fechaRegistro,
+                            intentoOrigen = v.idIntento == null ? null : new TintaRecetaIntentoOrigenDto
+                            {
+                                idIntento = v.idIntentoNavigation.idIntento,
+                                idRequerimiento = v.idIntentoNavigation.idRequerimiento,
+                                oF = v.idIntentoNavigation.idRequerimientoNavigation.oF,
+                                deltaE = v.idIntentoNavigation.deltaE,
+                                formulador = v.idIntentoNavigation.formulador,
+                                nombreFormulador = v.idIntentoNavigation.formulador == null
+                                    ? null
+                                    : v.idIntentoNavigation.formuladorNavigation.nombres + " " + v.idIntentoNavigation.formuladorNavigation.apellidos,
+                                evaluadoPor = v.idIntentoNavigation.evaluadoPor,
+                                nombreEvaluadoPor = v.idIntentoNavigation.evaluadoPor == null
+                                    ? null
+                                    : v.idIntentoNavigation.evaluadoPorNavigation.nombres + " " + v.idIntentoNavigation.evaluadoPorNavigation.apellidos
+                            },
+                            componentes = v.tintaRecetaComponente
+                                .OrderBy(c => c.idRecetaComponente)
+                                .Select(c => new TintaDetalleRecetaComponenteDto
+                                {
+                                    idTintaBase = c.idTintaBase,
+                                    itemCodeSap = c.idTintaBaseNavigation.itemCodeSap,
+                                    descripcion = c.idTintaBaseNavigation.descripcion,
+                                    gramosBase = c.gramosBase
+                                })
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .AsSplitQuery()
+                .FirstOrDefaultAsync();
+
+            if (receta == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la receta con el id {id}" });
+            }
+
+            // Requerimientos (no archivados) que usaron alguna versión de la receta, del más reciente al más antiguo
+            receta.ofs = await _context.tintaRequerimiento
+                .AsNoTracking()
+                .Where(q => !q.archivado && q.idRecetaVersion != null && q.idRecetaVersionNavigation.idReceta == id)
+                .OrderByDescending(q => q.fechaRegistro)
+                .ThenByDescending(q => q.idRequerimiento)
+                .Select(q => new TintaRecetaOfDto
+                {
+                    idRequerimiento = q.idRequerimiento,
+                    oF = q.oF,
+                    clienteOf = q.oFNavigation.clienteOf,
+                    productoOf = q.oFNavigation.productoOf,
+                    idRecetaVersion = q.idRecetaVersion,
+                    numeroVersion = q.idRecetaVersionNavigation.numero,
+                    idEstado = q.idEstado,
+                    nombreEstado = q.idEstadoNavigation.nombreEstado,
+                    fechaRegistro = q.fechaRegistro
+                })
+                .ToListAsync();
+
+            return Ok(receta);
+        }
     }
 }
