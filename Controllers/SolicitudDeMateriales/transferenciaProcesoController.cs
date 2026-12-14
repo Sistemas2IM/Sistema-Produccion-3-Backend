@@ -17,6 +17,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
     [ApiController]
     public class transferenciaProcesoController : ControllerBase
     {
+        // El estado se guarda como texto; el frontend manda el id y aquí se traduce
+        private static readonly Dictionary<int, string> EstadosTransferencia = new()
+        {
+            { 1, "Pendiente" },
+            { 2, "Entregado" },
+            { 3, "Confirmada" }
+        };
+
         private readonly base_nuevaContext _context;
         private readonly IMapper _mapper;
 
@@ -69,8 +77,25 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
         [HttpGet("get/transferenciasProcesos/pendientes")]
         public async Task<ActionResult<IEnumerable<TransferenciaPesajeDto>>> GetTransferenciasPendientes()
         {
+            return Ok(await ObtenerTransferenciasPesajePorEstado("Pendiente"));
+        }
+
+        // GET api/transferenciaProceso/get/transferenciasProcesos/estado/1
+        [HttpGet("get/transferenciasProcesos/estado/{idEstado}")]
+        public async Task<ActionResult<IEnumerable<TransferenciaPesajeDto>>> GetTransferenciasPorEstado(int idEstado)
+        {
+            if (!EstadosTransferencia.TryGetValue(idEstado, out var estado))
+            {
+                return BadRequest(new { mensaje = "idEstado debe ser 1 (Pendiente), 2 (Entregado) o 3 (Confirmada)" });
+            }
+
+            return Ok(await ObtenerTransferenciasPesajePorEstado(estado));
+        }
+
+        private async Task<List<TransferenciaPesajeDto>> ObtenerTransferenciasPesajePorEstado(string estado)
+        {
             var transferencias = await ProyectarTransferenciaPesaje(_context.transferenciaProceso
-                    .Where(t => t.estado == "Pendiente"))
+                    .Where(t => t.estado == estado))
                 .OrderByDescending(t => t.idTransferencia)
                 .ToListAsync();
 
@@ -83,7 +108,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
                 transferencia.tarimasPesadas = tarimas[transferencia.idTransferencia].Count;
             }
 
-            return Ok(transferencias);
+            return transferencias;
         }
 
         // Omite los campos que se llenan al confirmar la recepción (fechaRecepcion, recibidoPor, cantidadConfirmada)
