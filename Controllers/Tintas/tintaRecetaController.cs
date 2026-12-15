@@ -105,9 +105,39 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         [HttpGet("get/{id:int}")]
         public async Task<ActionResult<TintaRecetaDetalleDto>> GetTintaRecetaDetalle(int id)
         {
-            var receta = await _context.tintaReceta
+            var receta = await ObtenerDetalleAsync(_context.tintaReceta.Where(r => r.idReceta == id));
+            if (receta == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la receta con el id {id}" });
+            }
+
+            return Ok(receta);
+        }
+
+        // GET api/tintaReceta/get/color/12
+        [HttpGet("get/color/{idColor:int}")]
+        public async Task<ActionResult<TintaRecetaDetalleDto>> GetTintaRecetaPorColor(int idColor)
+        {
+            if (!await _context.tintaColor.AnyAsync(c => c.idColor == idColor))
+            {
+                return NotFound(new { mensaje = $"No se encontró el color con el id {idColor}" });
+            }
+
+            // Hay una receta por color (COLOR_TINTA_RECETA_UQ); 204 si el color todavía no tiene
+            var receta = await ObtenerDetalleAsync(_context.tintaReceta.Where(r => r.idColor == idColor));
+            if (receta == null)
+            {
+                return NoContent();
+            }
+
+            return Ok(receta);
+        }
+
+        // Receta con todas sus versiones y las OF donde se usó (formato de T19, también lo devuelve T20)
+        private async Task<TintaRecetaDetalleDto?> ObtenerDetalleAsync(IQueryable<tintaReceta> filtro)
+        {
+            var receta = await filtro
                 .AsNoTracking()
-                .Where(r => r.idReceta == id)
                 .Select(r => new TintaRecetaDetalleDto
                 {
                     idReceta = r.idReceta,
@@ -168,13 +198,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
             if (receta == null)
             {
-                return NotFound(new { mensaje = $"No se encontró la receta con el id {id}" });
+                return null;
             }
 
             // Requerimientos (no archivados) que usaron alguna versión de la receta, del más reciente al más antiguo
+            var idReceta = receta.idReceta;
             receta.ofs = await _context.tintaRequerimiento
                 .AsNoTracking()
-                .Where(q => !q.archivado && q.idRecetaVersion != null && q.idRecetaVersionNavigation.idReceta == id)
+                .Where(q => !q.archivado && q.idRecetaVersion != null && q.idRecetaVersionNavigation.idReceta == idReceta)
                 .OrderByDescending(q => q.fechaRegistro)
                 .ThenByDescending(q => q.idRequerimiento)
                 .Select(q => new TintaRecetaOfDto
@@ -191,7 +222,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 })
                 .ToListAsync();
 
-            return Ok(receta);
+            return receta;
         }
     }
 }
