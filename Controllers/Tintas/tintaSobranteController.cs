@@ -12,6 +12,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
     {
         private const string TipoExistenciaSobrante = "Sobrante";
         private const string MensajeDatosInvalidos = "Hay datos inválidos en la solicitud";
+        private const int MaxUbicacion = 60;
 
         private readonly base_nuevaContext _context;
 
@@ -188,6 +189,49 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             await transaction.CommitAsync();
 
             return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
+        }
+
+        // PUT api/tintaSobrante/put/27
+        [HttpPut("put/{id:int}")]
+        public async Task<IActionResult> PutTintaSobrante(int id, UpdateTintaSobranteDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+
+            var errores = new List<string>();
+            var ubicacion = TintaHelper.Limpiar(dto.ubicacion);
+            if (ubicacion == null) errores.Add("ubicacion es requerida");
+            else if (ubicacion.Length > MaxUbicacion) errores.Add($"ubicacion no puede exceder {MaxUbicacion} caracteres");
+            // Rangos de CK_TINTA_SOBRANTE_LAB
+            if (dto.cieL is < 0 or > 100) errores.Add("cieL debe estar entre 0 y 100");
+            if (dto.cieA is < -128 or > 127) errores.Add("cieA debe estar entre -128 y 127");
+            if (dto.cieB is < -128 or > 127) errores.Add("cieB debe estar entre -128 y 127");
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            var sobrante = await _context.tintaSobrante.FirstOrDefaultAsync(s => s.idSobrante == id);
+            if (sobrante == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró el sobrante con el id {id}" });
+            }
+
+            // Actualización completa de los cinco campos (null vacía vencimiento y medición)
+            sobrante.ubicacion = ubicacion!;
+            sobrante.fechaVencimiento = dto.fechaVencimiento;
+            sobrante.cieL = dto.cieL;
+            sobrante.cieA = dto.cieA;
+            sobrante.cieB = dto.cieB;
+            sobrante.actualizadoPor = usuario;
+            sobrante.fechaActualizacion = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
     }
 }

@@ -17,4 +17,19 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public string? usuario { get; set; }
     }
 
+    // Corrección de ubicación, vencimiento y medición; reemplaza los cinco campos (T32)
+    public class UpdateTintaSobranteDto
+    {
+        public string? ubicacion { get; set; }
+
+        public DateOnly? fechaVencimiento { get; set; }
+
+        public decimal? cieL { get; set; }
+
+        public decimal? cieA { get; set; }
+
+        public decimal? cieB { get; set; }
+
+        public string? usuario { get; set; }
+    }
 }
