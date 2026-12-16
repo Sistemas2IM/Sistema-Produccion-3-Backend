@@ -236,6 +236,101 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             return StatusCode(StatusCodes.Status201Created, new { idSolicitud = solicitud.idSolicitud, codigo = solicitud.codigo, message = "Solicitud creada." });
         }
 
+        // PUT api/tintaSolicitud/put/88
+        [HttpPut("put/{id:int}")]
+        public async Task<ActionResult<TintaSolicitudDetalleDto>> PutTintaSolicitud(int id, UpdateTintaSolicitudDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idEstadoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoEsperado es requerido" });
+            }
+            if (!await _context.tintaSolicitud.AnyAsync(s => s.idSolicitud == id))
+            {
+                return NotFound(new { mensaje = $"No se encontró la solicitud con el id {id}" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var transiciones = dto.requerimientos ?? new List<TintaSolicitudTransicionDto>();
+
+            if (TintaHelper.Limpiar(dto.motivo)?.Length > MaxMotivo)
+            {
+                errores.Add($"motivo no puede exceder {MaxMotivo} caracteres");
+            }
+            if (dto.idEstadoNuevo is int idEstadoNuevo
+                && !(await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteSolicitud)).Contains(idEstadoNuevo))
+            {
+                errores.Add($"idEstadoNuevo {idEstadoNuevo} no es un estado de solicitud a bodega");
+            }
+
+            // Los requerimientos que se mueven deben estar ligados a la solicitud
+            await ValidarTransicionesAsync(transiciones, errores);
+            var idsEnviados = transiciones.Select(t => t?.idRequerimiento).OfType<int>().Distinct().ToList();
+            var ligados = (await _context.tintaSolicitud
+                .Where(s => s.idSolicitud == id)
+                .SelectMany(s => s.idRequerimiento.Select(r => r.idRequerimiento))
+                .ToListAsync()).ToHashSet();
+            errores.AddRange(idsEnviados.Where(r => !ligados.Contains(r)).Select(r => $"requerimientos: el requerimiento {r} no está ligado a esta solicitud"));
+
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            // 2. Bloqueos: requerimientos (en orden de id) y después la solicitud, el mismo orden que el alta
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var (requerimientos, rechazo) = await BloquearTransicionesAsync(transiciones);
+            if (rechazo != null)
+            {
+                return rechazo;
+            }
+
+            var solicitud = await TintaHelper.BloquearSolicitudAsync(_context, id);
+            if (solicitud!.archivado && dto.archivado != false)
+            {
+                return Conflict(new { mensaje = "La solicitud está archivada; para modificarla primero se debe desarchivar (archivado: false)" });
+            }
+            if (solicitud.idEstado != idEstadoEsperado)
+            {
+                return Conflict(new
+                {
+                    mensaje = "La solicitud cambió de estado; actualice e intente de nuevo",
+                    idEstadoActual = solicitud.idEstado
+                });
+            }
+
+            // 3. Solicitud, bajas lógicas y transiciones de los requerimientos
+            var ahora = DateTime.Now;
+            if (dto.idEstadoNuevo is int estadoNuevo)
+            {
+                solicitud.idEstado = estadoNuevo;
+            }
+            solicitud.motivo = TintaHelper.Limpiar(dto.motivo);
+            if (dto.cancelado is bool cancelado)
+            {
+                solicitud.cancelado = cancelado;
+            }
+            if (dto.archivado is bool archivado)
+            {
+                solicitud.archivado = archivado;
+            }
+            solicitud.actualizadoPor = usuario;
+            solicitud.fechaActualizacion = ahora;
+
+            AplicarTransiciones(transiciones, requerimientos!, usuario, ahora);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaSolicitudDetalle.ObtenerAsync(_context, id));
+        }
+
         // Valida las transiciones de requerimientos ligadas a una solicitud: sin repetir, con estado esperado y eventos
         private async Task ValidarTransicionesAsync(List<TintaSolicitudTransicionDto> transiciones, List<string> errores)
         {

@@ -141,6 +141,13 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 fecha = fecha
             };
 
+        // Carga la solicitud a bodega (con seguimiento) y bloquea su fila hasta el commit. Debe llamarse dentro de una transacción,
+        // después de bloquear los requerimientos que se vayan a tocar (mismo orden que el alta, para no interbloquearse)
+        public static Task<tintaSolicitud?> BloquearSolicitudAsync(base_nuevaContext context, int idSolicitud) =>
+            context.tintaSolicitud
+                .FromSqlInterpolated($"SELECT * FROM tintaSolicitud WITH (UPDLOCK, HOLDLOCK) WHERE idSolicitud = {idSolicitud}")
+                .FirstOrDefaultAsync();
+
         // Bloquea el requerimiento y revisa existencia, archivado y estado esperado (debe llamarse dentro de una transacción).
         // Devuelve el requerimiento con seguimiento o la respuesta de rechazo
         public static async Task<(tintaRequerimiento? requerimiento, ObjectResult? rechazo)> BloquearYValidarRequerimientoAsync(

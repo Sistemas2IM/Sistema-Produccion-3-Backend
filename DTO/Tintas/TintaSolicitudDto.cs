@@ -128,6 +128,25 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public decimal? cantidadSolicitada { get; set; }
     }
 
+    // Cambio de estado, motivo o baja de la solicitud; puede regresar los requerimientos a su estado previo (T37)
+    public class UpdateTintaSolicitudDto
+    {
+        public int? idEstadoEsperado { get; set; }
+
+        public int? idEstadoNuevo { get; set; }
+
+        // Reemplaza el motivo (null lo vacía)
+        public string? motivo { get; set; }
+
+        public bool? cancelado { get; set; }
+
+        public bool? archivado { get; set; }
+
+        public List<TintaSolicitudTransicionDto>? requerimientos { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
     // Transición de un requerimiento ligado a la solicitud
     public class TintaSolicitudTransicionDto
     {
