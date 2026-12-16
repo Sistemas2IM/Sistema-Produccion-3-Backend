@@ -1,0 +1,69 @@
+namespace Sistema_Produccion_3_Backend.DTO.Tintas
+{
+    // Encabezado común de la lista (T34) y del detalle (T35) de solicitudes a bodega
+    public class TintaSolicitudBaseDto<TLinea>
+    {
+        public int idSolicitud { get; set; }
+
+        public string codigo { get; set; } = null!;
+
+        public DateTime fechaSolicitud { get; set; }
+
+        public string? solicitadoPor { get; set; }
+
+        public string? nombreSolicitadoPor { get; set; }
+
+        public string? motivo { get; set; }
+
+        public int idEstado { get; set; }
+
+        public string? nombreEstado { get; set; }
+
+        public bool cancelado { get; set; }
+
+        public List<TintaSolicitudRequerimientoDto> requerimientos { get; set; } = new();
+
+        public List<TLinea> lineas { get; set; } = new();
+    }
+
+    // Solicitud a bodega con requerimientos y líneas resumidas (T34)
+    public class TintaSolicitudListaDto : TintaSolicitudBaseDto<TintaSolicitudLineaDto>
+    {
+    }
+
+    public class TintaSolicitudRequerimientoDto
+    {
+        public int idRequerimiento { get; set; }
+
+        public int oF { get; set; }
+
+        public string? codigoColor { get; set; }
+
+        public string? hexadecimal { get; set; }
+
+        public decimal? pliegos { get; set; }
+    }
+
+    public class TintaSolicitudLineaDto
+    {
+        public int idLinea { get; set; }
+
+        public int idTintaBase { get; set; }
+
+        public string? descripcion { get; set; }
+
+        public string? unidadSap { get; set; }
+
+        // En la unidad de SAP
+        public decimal cantidadSolicitada { get; set; }
+
+        // Suma de las entregas de bodega de la línea
+        public decimal cantidadEntregada { get; set; }
+
+        // Suma de las entregas de bodega ya recibidas en laboratorio
+        public decimal cantidadRecibida { get; set; }
+
+        public bool enCompras { get; set; }
+    }
+
+}
