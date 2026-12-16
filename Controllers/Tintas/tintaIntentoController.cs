@@ -15,6 +15,13 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         private const int MaxIdMaterial = 25;
         private const int MaxTexto = 500;
         private const string MensajeDatosInvalidos = "Hay datos inválidos en la solicitud";
+        private const int MaxNotaVersion = 300;
+        private const string ResultadoConforme = "Conforme";
+        private const string ResultadoNoConforme = "No conforme";
+        private const string AccionNueva = "nueva";
+        private const string AccionVersion = "version";
+        private const string AccionVerificada = "verificada";
+        private const string PrefijoReceta = "RC-";
 
         private readonly base_nuevaContext _context;
 
@@ -91,7 +98,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             await _context.SaveChangesAsync();
 
             // 4. Requerimiento y eventos
-            ActualizarRequerimiento(requerimiento!, dto, datos.eventos, nuevo.idIntento, usuario, ahora);
+            ActualizarRequerimiento(requerimiento!, dto.idEstadoRequerimientoNuevo, datos.eventos, nuevo.idIntento, usuario, ahora);
 
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -197,13 +204,282 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             }
 
             // 4. Requerimiento y eventos
-            ActualizarRequerimiento(requerimiento!, dto, datos.eventos, id, usuario, ahora);
+            ActualizarRequerimiento(requerimiento!, dto.idEstadoRequerimientoNuevo, datos.eventos, id, usuario, ahora);
 
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
             return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento.Value));
         }
+
+        // PUT api/tintaIntento/put/230/evaluacion
+        [HttpPut("put/{id:int}/evaluacion")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> EvaluarTintaIntento(int id, EvaluarTintaIntentoDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idEstadoEsperado is not int idEstadoIntentoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoEsperado es requerido" });
+            }
+            if (dto.idEstadoRequerimientoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoRequerimientoEsperado es requerido" });
+            }
+
+            var idRequerimiento = await _context.tintaIntento
+                .Where(i => i.idIntento == id)
+                .Select(i => (int?)i.idRequerimiento)
+                .FirstOrDefaultAsync();
+            if (idRequerimiento == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró el intento con el id {id}" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var eventos = dto.eventos ?? new List<TintaRequerimientoEventoDto>();
+            var aprobado = dto.idEstado == TintaEstados.IntentoAprobado;
+            var rechazado = dto.idEstado == TintaEstados.IntentoRechazado;
+            if (!aprobado && !rechazado)
+            {
+                errores.Add("idEstado debe ser 50 (Aprobado) o 51 (Rechazado)");
+            }
+
+            var resultadoVisual = NormalizarResultadoVisual(dto.resultadoVisual);
+            if (resultadoVisual == null)
+            {
+                errores.Add("resultadoVisual debe ser Conforme o No conforme");
+            }
+            if (TintaHelper.Limpiar(dto.comentarioEvaluacion)?.Length > MaxTexto) errores.Add($"comentarioEvaluacion no puede exceder {MaxTexto} caracteres");
+            if (TintaHelper.Limpiar(dto.justificacion)?.Length > MaxTexto) errores.Add($"justificacion no puede exceder {MaxTexto} caracteres");
+
+            var accion = NormalizarAccion(dto.planReceta?.accion);
+            if (rechazado)
+            {
+                if (dto.idMotivoRechazo is not int idMotivo)
+                {
+                    errores.Add("idMotivoRechazo es requerido al rechazar");
+                }
+                else if (!await _context.tintaMotivoRechazo.AnyAsync(m => m.idMotivoRechazo == idMotivo && m.activo))
+                {
+                    errores.Add($"idMotivoRechazo {idMotivo} no existe o está inactivo");
+                }
+                if (dto.planReceta != null)
+                {
+                    errores.Add("planReceta debe ser null al rechazar");
+                }
+            }
+            if (aprobado)
+            {
+                if (dto.idMotivoRechazo != null)
+                {
+                    errores.Add("idMotivoRechazo debe ser null al aprobar");
+                }
+                if (accion == null)
+                {
+                    errores.Add("planReceta.accion debe ser nueva, version o verificada al aprobar");
+                }
+                if (TintaHelper.Limpiar(dto.planReceta?.nota)?.Length > MaxNotaVersion)
+                {
+                    errores.Add($"planReceta.nota no puede exceder {MaxNotaVersion} caracteres");
+                }
+            }
+
+            var estadosRequerimiento = await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteRequerimiento);
+            if (dto.idEstadoRequerimientoNuevo is int idEstadoNuevo
+                && (idEstadoNuevo == TintaEstados.RequerimientoCerrada || !estadosRequerimiento.Contains(idEstadoNuevo)))
+            {
+                errores.Add($"idEstadoRequerimientoNuevo {idEstadoNuevo} no es un estado válido para esta acción");
+            }
+            await TintaHelper.ValidarEventosAsync(_context, eventos, idRequerimiento.Value, estadosRequerimiento, errores);
+
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            // 2. Bloqueos: requerimiento (mismo orden que alta y edición) y luego el intento
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var (requerimiento, rechazo) = await BloquearYValidarRequerimientoAsync(idRequerimiento.Value, idEstadoEsperado, null);
+            if (rechazo != null)
+            {
+                return rechazo;
+            }
+
+            var intento = await _context.tintaIntento
+                .Include(i => i.tintaIntentoComponente)
+                .FirstAsync(i => i.idIntento == id);
+            if (intento.idEstado != idEstadoIntentoEsperado || intento.idEstado != TintaEstados.IntentoEnviado)
+            {
+                return Conflict(new
+                {
+                    mensaje = "El intento ya no está en Enviado; actualice e intente de nuevo",
+                    idEstadoActual = intento.idEstado
+                });
+            }
+
+            // 3. Receta o versión resultante (solo al aprobar)
+            var ahora = DateTime.Now;
+            int? idRecetaVersionResultante = null;
+            if (aprobado)
+            {
+                var (idVersion, error) = await AplicarPlanRecetaAsync(accion!, intento, requerimiento!, TintaHelper.Limpiar(dto.planReceta!.nota), usuario, ahora);
+                if (error != null)
+                {
+                    return error;
+                }
+                idRecetaVersionResultante = idVersion;
+            }
+
+            // 4. Evaluación del intento
+            intento.idEstado = dto.idEstado!.Value;
+            intento.evaluadoPor = usuario;
+            intento.fechaEvaluacion = ahora;
+            intento.resultadoVisual = resultadoVisual;
+            intento.idMotivoRechazo = rechazado ? dto.idMotivoRechazo : null;
+            intento.comentarioEvaluacion = TintaHelper.Limpiar(dto.comentarioEvaluacion);
+            if (TintaHelper.Limpiar(dto.justificacion) is string justificacion)
+            {
+                intento.justificacion = justificacion;
+            }
+            intento.actualizadoPor = usuario;
+            intento.fechaActualizacion = ahora;
+
+            // 5. Requerimiento (versión resultante y estado) y eventos ligados al intento
+            if (idRecetaVersionResultante != null)
+            {
+                requerimiento!.idRecetaVersion = idRecetaVersionResultante;
+            }
+            ActualizarRequerimiento(requerimiento!, dto.idEstadoRequerimientoNuevo, eventos, id, usuario, ahora);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento.Value));
+        }
+
+        // Crea la receta o la versión que indica el plan, o toma la versión verificada.
+        // Devuelve el id de la versión resultante o la respuesta de rechazo
+        private async Task<(int? idVersion, ActionResult? error)> AplicarPlanRecetaAsync(
+            string accion, tintaIntento intento, tintaRequerimiento requerimiento, string? nota, string usuario, DateTime ahora)
+        {
+            if (accion == AccionVerificada)
+            {
+                if (intento.idRecetaVersionBase == null)
+                {
+                    return (null, BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { "planReceta.accion verificada requiere un intento de verificación con idRecetaVersionBase" } }));
+                }
+                return (intento.idRecetaVersionBase, null);
+            }
+
+            if (intento.tintaIntentoComponente.Count == 0)
+            {
+                return (null, BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { "El intento no tiene componentes para crear la receta o versión" } }));
+            }
+
+            tintaReceta receta;
+            int numero;
+            if (accion == AccionNueva)
+            {
+                // Bloquea las recetas para calcular el correlativo RC- sin que otro alta tome el mismo código
+                var recetas = await _context.tintaReceta
+                    .FromSqlRaw("SELECT * FROM tintaReceta WITH (UPDLOCK, HOLDLOCK)")
+                    .AsNoTracking()
+                    .Select(r => new { r.codigo, r.idColor })
+                    .ToListAsync();
+                if (recetas.Any(r => r.idColor == requerimiento.idColor))
+                {
+                    return (null, Conflict(new { mensaje = "El color ya tiene receta; para agregar una versión use la acción version" }));
+                }
+
+                var siguiente = recetas
+                    .Select(r => r.codigo.StartsWith(PrefijoReceta) && int.TryParse(r.codigo[PrefijoReceta.Length..], out var n) ? n : 0)
+                    .DefaultIfEmpty(0)
+                    .Max() + 1;
+
+                receta = new tintaReceta
+                {
+                    codigo = $"{PrefijoReceta}{siguiente:D4}",
+                    idColor = requerimiento.idColor,
+                    activa = true,
+                    registradoPor = usuario,
+                    fechaRegistro = ahora
+                };
+                _context.tintaReceta.Add(receta);
+                numero = 1;
+            }
+            else
+            {
+                // version: bloquea la receta del color para numerar y desactivar las versiones anteriores
+                var recetaExistente = await _context.tintaReceta
+                    .FromSqlInterpolated($"SELECT * FROM tintaReceta WITH (UPDLOCK, HOLDLOCK) WHERE idColor = {requerimiento.idColor}")
+                    .FirstOrDefaultAsync();
+                if (recetaExistente == null)
+                {
+                    return (null, Conflict(new { mensaje = "El color todavía no tiene receta; use la acción nueva" }));
+                }
+                receta = recetaExistente;
+
+                var versiones = await _context.tintaRecetaVersion.Where(v => v.idReceta == receta.idReceta).ToListAsync();
+                foreach (var anterior in versiones.Where(v => v.activa))
+                {
+                    anterior.activa = false;
+                }
+                numero = versiones.Select(v => v.numero).DefaultIfEmpty(0).Max() + 1;
+                receta.actualizadoPor = usuario;
+                receta.fechaActualizacion = ahora;
+            }
+
+            // Versión con el material, el LAB y los componentes del intento
+            var version = new tintaRecetaVersion
+            {
+                idRecetaNavigation = receta,
+                numero = numero,
+                idMaterial = intento.idMaterial,
+                idIntento = intento.idIntento,
+                cieL = intento.cieL,
+                cieA = intento.cieA,
+                cieB = intento.cieB,
+                nota = nota,
+                activa = true,
+                registradoPor = usuario,
+                fechaRegistro = ahora
+            };
+            foreach (var componente in intento.tintaIntentoComponente)
+            {
+                version.tintaRecetaComponente.Add(new tintaRecetaComponente
+                {
+                    idTintaBase = componente.idTintaBase,
+                    gramosBase = componente.gramosBase
+                });
+            }
+            _context.tintaRecetaVersion.Add(version);
+            await _context.SaveChangesAsync();
+
+            return (version.idRecetaVersion, null);
+        }
+
+        private static string? NormalizarResultadoVisual(string? valor) =>
+            TintaHelper.Limpiar(valor)?.ToLowerInvariant() switch
+            {
+                "conforme" => ResultadoConforme,
+                "no conforme" => ResultadoNoConforme,
+                _ => null
+            };
+
+        private static string? NormalizarAccion(string? valor) =>
+            TintaHelper.Limpiar(valor)?.ToLowerInvariant().Replace('ó', 'o') switch
+            {
+                "nueva" => AccionNueva,
+                "version" => AccionVersion,
+                "verificada" => AccionVerificada,
+                _ => null
+            };
 
         // Valores ya validados y normalizados del cuerpo
         private sealed record IntentoValidado(
@@ -390,10 +666,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         }
 
         // Estado nuevo del requerimiento (si viene) y eventos; los eventos sin idIntento quedan ligados al intento
-        private void ActualizarRequerimiento(tintaRequerimiento requerimiento, AddTintaIntentoDto dto,
+        private void ActualizarRequerimiento(tintaRequerimiento requerimiento, int? idEstadoNuevo,
             List<TintaRequerimientoEventoDto> eventos, int idIntento, string usuario, DateTime ahora)
         {
-            if (dto.idEstadoRequerimientoNuevo is int estadoNuevo)
+            if (idEstadoNuevo is int estadoNuevo)
             {
                 requerimiento.idEstado = estadoNuevo;
             }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sistema_Produccion_3_Backend.DTO.Tintas;
 using Sistema_Produccion_3_Backend.Models;
@@ -17,6 +18,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
         public const int IntentoBorrador = 48;
         public const int IntentoEnviado = 49;
+        public const int IntentoAprobado = 50;
+        public const int IntentoRechazado = 51;
 
         public const int SolicitudEntregada = 55;
     }
