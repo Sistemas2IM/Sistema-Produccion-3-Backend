@@ -147,6 +147,31 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public string? usuario { get; set; }
     }
 
+    // Bodega registra una entrega de una línea; no mueve existencia (T38)
+    public class AddTintaSolicitudEntregaDto
+    {
+        public int? idLinea { get; set; }
+
+        // En la unidad de SAP
+        public decimal? cantidad { get; set; }
+
+        public string? transferenciaSap { get; set; }
+
+        // true quita la marca "en compras" de la línea
+        public bool? quitarEnCompras { get; set; }
+
+        public TintaSolicitudEstadoDto? solicitud { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
+    public class TintaSolicitudEstadoDto
+    {
+        public int? idEstadoEsperado { get; set; }
+
+        public int? idEstadoNuevo { get; set; }
+    }
+
     // Transición de un requerimiento ligado a la solicitud
     public class TintaSolicitudTransicionDto
     {
