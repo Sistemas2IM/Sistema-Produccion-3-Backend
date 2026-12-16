@@ -191,6 +191,64 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
         }
 
+        // POST api/tintaSobrante/post/27/desecho
+        [HttpPost("post/{id:int}/desecho")]
+        public async Task<IActionResult> PostDesecho(int id, DesechoTintaSobranteDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (!await _context.tintaSobrante.AnyAsync(s => s.idSobrante == id))
+            {
+                return NotFound(new { mensaje = $"No se encontró el sobrante con el id {id}" });
+            }
+
+            // Se valida como cualquier movimiento: signo negativo, motivo de desecho activo y largo del motivo
+            var movimiento = new TintaMovimientoDto
+            {
+                tipoMovimiento = TintaMovimientos.Desecho,
+                idSobrante = id,
+                cantidad = dto.cantidad,
+                idMotivoDesecho = dto.idMotivoDesecho,
+                motivo = dto.motivo
+            };
+            var movimientos = new List<TintaMovimientoDto> { movimiento };
+            var errores = new List<string>();
+            await TintaMovimientos.ValidarAsync(_context, movimientos, new TintaMovimientos.Referencias(), errores);
+            if (errores.Count > 0)
+            {
+                // Los mensajes vienen como "movimientos[0].campo"; aquí los campos van sueltos en el cuerpo
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores = errores.Select(e => e.Replace("movimientos[0].", "").Replace("movimientos: ", "")) });
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var sinExistencia = await TintaMovimientos.VerificarExistenciaAsync(_context, movimientos);
+            if (sinExistencia != null)
+            {
+                return Conflict(sinExistencia);
+            }
+
+            var ahora = DateTime.Now;
+            var registro = TintaMovimientos.Crear(movimiento, null, usuario, ahora, new TintaMovimientos.Destinos());
+            _context.tintaMovimiento.Add(registro);
+
+            if (dto.quitarReserva == true)
+            {
+                var sobrante = await _context.tintaSobrante.FirstAsync(s => s.idSobrante == id);
+                sobrante.idRequerimientoReserva = null;
+                sobrante.actualizadoPor = usuario;
+                sobrante.fechaActualizacion = ahora;
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return StatusCode(StatusCodes.Status201Created, new { idMovimiento = registro.idMovimiento, message = "Desecho registrado." });
+        }
+
         // PUT api/tintaSobrante/put/27
         [HttpPut("put/{id:int}")]
         public async Task<IActionResult> PutTintaSobrante(int id, UpdateTintaSobranteDto dto)

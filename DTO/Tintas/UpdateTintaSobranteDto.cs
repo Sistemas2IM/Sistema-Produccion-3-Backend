@@ -17,6 +17,22 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public string? usuario { get; set; }
     }
 
+    // Desecho de todo o parte de un sobrante (T33)
+    public class DesechoTintaSobranteDto
+    {
+        // Gramos en negativo, como cualquier movimiento de desecho
+        public decimal? cantidad { get; set; }
+
+        public int? idMotivoDesecho { get; set; }
+
+        public string? motivo { get; set; }
+
+        // true quita la reserva del sobrante
+        public bool? quitarReserva { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
     // Corrección de ubicación, vencimiento y medición; reemplaza los cinco campos (T32)
     public class UpdateTintaSobranteDto
     {
