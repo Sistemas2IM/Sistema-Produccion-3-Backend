@@ -31,6 +31,11 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
     {
     }
 
+    // Detalle para DetalleSolicitudModal; también es la respuesta de T37 a T40 (T35)
+    public class TintaSolicitudDetalleDto : TintaSolicitudBaseDto<TintaSolicitudLineaDetalleDto>
+    {
+    }
+
     public class TintaSolicitudRequerimientoDto
     {
         public int idRequerimiento { get; set; }
@@ -64,6 +69,40 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public decimal cantidadRecibida { get; set; }
 
         public bool enCompras { get; set; }
+    }
+
+    public class TintaSolicitudLineaDetalleDto : TintaSolicitudLineaDto
+    {
+        public string? itemCodeSap { get; set; }
+
+        public string? marca { get; set; }
+
+        public decimal factorGramos { get; set; }
+
+        public List<TintaSolicitudEntregaDto> entregas { get; set; } = new();
+    }
+
+    public class TintaSolicitudEntregaDto
+    {
+        public int idEntregaBodega { get; set; }
+
+        public decimal cantidad { get; set; }
+
+        public string? transferenciaSap { get; set; }
+
+        public string? entregadoPor { get; set; }
+
+        public string? nombreEntregadoPor { get; set; }
+
+        public DateTime fechaEntrega { get; set; }
+
+        public bool recibido { get; set; }
+
+        public string? recibidoPor { get; set; }
+
+        public string? nombreRecibidoPor { get; set; }
+
+        public DateTime? fechaRecepcion { get; set; }
     }
 
 }

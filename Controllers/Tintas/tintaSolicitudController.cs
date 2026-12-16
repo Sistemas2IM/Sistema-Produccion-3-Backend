@@ -105,5 +105,18 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
             return Ok(resultado);
         }
+
+        // GET api/tintaSolicitud/get/88
+        [HttpGet("get/{id:int}")]
+        public async Task<ActionResult<TintaSolicitudDetalleDto>> GetTintaSolicitudDetalle(int id)
+        {
+            var solicitud = await TintaSolicitudDetalle.ObtenerAsync(_context, id);
+            if (solicitud == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la solicitud con el id {id}" });
+            }
+
+            return Ok(solicitud);
+        }
     }
 }
