@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sistema_Produccion_3_Backend.DTO.Tintas;
@@ -10,6 +11,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
     public class tintaSobranteController : ControllerBase
     {
         private const string TipoExistenciaSobrante = "Sobrante";
+        private const string MensajeDatosInvalidos = "Hay datos inválidos en la solicitud";
 
         private readonly base_nuevaContext _context;
 
@@ -85,6 +87,107 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 .ToListAsync();
 
             return Ok(resultado);
+        }
+
+        // PUT api/tintaSobrante/put/27/reserva
+        [HttpPut("put/{id:int}/reserva")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> PutReserva(int id, ReservaTintaSobranteDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idRequerimiento is not int idRequerimiento)
+            {
+                return BadRequest(new { mensaje = "idRequerimiento es requerido" });
+            }
+            if (!await _context.tintaSobrante.AnyAsync(s => s.idSobrante == id))
+            {
+                return NotFound(new { mensaje = $"No se encontró el sobrante con el id {id}" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var eventos = dto.eventos ?? new List<TintaRequerimientoEventoDto>();
+            if (eventos.Count == 0)
+            {
+                errores.Add("eventos debe tener al menos un elemento");
+            }
+            var estadosRequerimiento = await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteRequerimiento);
+            await TintaHelper.ValidarEventosAsync(_context, eventos, idRequerimiento, estadosRequerimiento, errores);
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            // 2. Bloqueos: requerimiento de los eventos (mismo orden que las demás acciones) y luego el sobrante
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var requerimiento = await TintaHelper.BloquearRequerimientoAsync(_context, idRequerimiento);
+            if (requerimiento == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró el requerimiento con el id {idRequerimiento}" });
+            }
+            if (requerimiento.archivado)
+            {
+                return Conflict(new { mensaje = "El requerimiento está archivado" });
+            }
+
+            var sobrante = await _context.tintaSobrante
+                .FromSqlInterpolated($"SELECT * FROM tintaSobrante WITH (UPDLOCK, HOLDLOCK) WHERE idSobrante = {id}")
+                .FirstAsync();
+
+            // Evita que dos OF tomen el mismo sobrante
+            if (sobrante.idRequerimientoReserva != dto.idRequerimientoReservaEsperado)
+            {
+                return Conflict(new
+                {
+                    mensaje = "La reserva del sobrante cambió; actualice e intente de nuevo",
+                    idRequerimientoReservaActual = sobrante.idRequerimientoReserva
+                });
+            }
+
+            if (dto.idRequerimientoReserva is int idReserva)
+            {
+                // El requerimiento que reserva debe existir, no estar archivado y ser del mismo color
+                var reserva = idReserva == idRequerimiento
+                    ? new { requerimiento.idColor, requerimiento.archivado }
+                    : await _context.tintaRequerimiento
+                        .Where(r => r.idRequerimiento == idReserva)
+                        .Select(r => new { r.idColor, r.archivado })
+                        .FirstOrDefaultAsync();
+                if (reserva == null || reserva.archivado)
+                {
+                    return BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { $"idRequerimientoReserva {idReserva} no existe o está archivado" } });
+                }
+                if (reserva.idColor != sobrante.idColor)
+                {
+                    return BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { "El sobrante es de otro color que el requerimiento" } });
+                }
+
+                var existencia = await _context.vw_existenciaTinta
+                    .Where(e => e.tipoExistencia == TipoExistenciaSobrante && e.idExistencia == id)
+                    .Select(e => e.existenciaGramos)
+                    .FirstOrDefaultAsync() ?? 0;
+                if (existencia <= 0)
+                {
+                    return Conflict(new { mensaje = $"El sobrante {sobrante.codigo} no tiene existencia" });
+                }
+            }
+
+            // 3. Reserva y eventos
+            var ahora = DateTime.Now;
+            sobrante.idRequerimientoReserva = dto.idRequerimientoReserva;
+            sobrante.actualizadoPor = usuario;
+            sobrante.fechaActualizacion = ahora;
+
+            TintaHelper.RegistrarTransicion(_context, requerimiento, null, eventos, usuario, ahora);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
         }
     }
 }
