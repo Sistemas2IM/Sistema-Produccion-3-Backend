@@ -14,6 +14,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         private const string TipoExistenciaLote = "Lote";
         private const string TipoMaquinaImpresion = "impresion";
         private const int MaxDiasCandidatos = 31;
+        private const string PrefijoSobrante = "SB-";
+        private const int MaxUbicacionSobrante = 60;
+        private const int MaxMetodo = 30;
+        private const decimal MaxGramosCierre = 1_000_000_000;
 
         private readonly base_nuevaContext _context;
 
@@ -605,6 +609,241 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             await transaction.CommitAsync();
 
             return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, id));
+        }
+
+        // POST api/tintaRequerimiento/post/104/cierre
+        [HttpPost("post/{id:int}/cierre")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> PostCierre(int id, CierreTintaRequerimientoDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idEstadoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoEsperado es requerido" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var devoluciones = dto.devoluciones ?? new List<TintaDevolucionDatosDto>();
+            var sobrantes = dto.sobrantes ?? new List<TintaSobranteDatosDto>();
+            var movimientos = dto.movimientos ?? new List<TintaMovimientoDto>();
+            var asignaciones = dto.asignaciones ?? new List<TintaAsignacionDatosDto>();
+            var eventos = dto.eventos ?? new List<TintaRequerimientoEventoDto>();
+
+            if (dto.idEstadoNuevo != TintaEstados.RequerimientoCerrada)
+            {
+                errores.Add("idEstadoNuevo debe ser 45 (Cerrada)");
+            }
+
+            // Devoluciones (CK_TINTA_DEVOLUCION_DESTINO: utilizable va a un sobrante; no utilizable lleva motivo)
+            for (var i = 0; i < devoluciones.Count; i++)
+            {
+                var d = devoluciones[i];
+                var campo = $"devoluciones[{i}]";
+                if (d == null)
+                {
+                    errores.Add($"{campo} viene vacío");
+                    continue;
+                }
+                if (d.idLote == null) errores.Add($"{campo}.idLote es requerido");
+                if (d.cantidad is not decimal cantidad || cantidad <= 0 || cantidad >= MaxGramosCierre) errores.Add($"{campo}.cantidad debe ser mayor a 0");
+                var tieneSobrante = d.idSobrante != null || d.indiceSobrante != null;
+                if (d.idSobrante != null && d.indiceSobrante != null) errores.Add($"{campo} debe indicar idSobrante o indiceSobrante, no ambos");
+                if (d.utilizable == true)
+                {
+                    if (!tieneSobrante) errores.Add($"{campo}: una devolución utilizable debe ir a un sobrante (idSobrante o indiceSobrante)");
+                    if (d.idMotivoDesecho != null) errores.Add($"{campo}.idMotivoDesecho debe ser null en una devolución utilizable");
+                }
+                else if (d.utilizable == false)
+                {
+                    if (tieneSobrante) errores.Add($"{campo}: una devolución no utilizable no va a un sobrante");
+                    if (d.idMotivoDesecho == null) errores.Add($"{campo}.idMotivoDesecho es requerido en una devolución no utilizable");
+                }
+                else
+                {
+                    errores.Add($"{campo}.utilizable es requerido");
+                }
+                if (d.indiceSobrante is int s && (s < 0 || s >= sobrantes.Count))
+                {
+                    errores.Add($"{campo}.indiceSobrante {s} no existe en sobrantes (hay {sobrantes.Count})");
+                }
+            }
+
+            // Sobrantes nuevos
+            for (var i = 0; i < sobrantes.Count; i++)
+            {
+                var s = sobrantes[i];
+                var campo = $"sobrantes[{i}]";
+                if (s == null)
+                {
+                    errores.Add($"{campo} viene vacío");
+                    continue;
+                }
+                if (s.idLoteOrigen == null) errores.Add($"{campo}.idLoteOrigen es requerido");
+                var ubicacion = TintaHelper.Limpiar(s.ubicacion);
+                if (ubicacion == null) errores.Add($"{campo}.ubicacion es requerida");
+                else if (ubicacion.Length > MaxUbicacionSobrante) errores.Add($"{campo}.ubicacion no puede exceder {MaxUbicacionSobrante} caracteres");
+                if (s.cieL is < 0 or > 100) errores.Add($"{campo}.cieL debe estar entre 0 y 100");
+                if (s.cieA is < -128 or > 127) errores.Add($"{campo}.cieA debe estar entre -128 y 127");
+                if (s.cieB is < -128 or > 127) errores.Add($"{campo}.cieB debe estar entre -128 y 127");
+            }
+
+            // Asignaciones de consumo (una por lote: REQUERIMIENTO_LOTE_TINTA_ASIGNACION_CONSUMO_UQ)
+            for (var i = 0; i < asignaciones.Count; i++)
+            {
+                var a = asignaciones[i];
+                var campo = $"asignaciones[{i}]";
+                if (a == null)
+                {
+                    errores.Add($"{campo} viene vacío");
+                    continue;
+                }
+                if (a.idLote == null) errores.Add($"{campo}.idLote es requerido");
+                if (a.cantidad is not decimal cantidad || cantidad < 0 || cantidad >= MaxGramosCierre) errores.Add($"{campo}.cantidad es requerida y no puede ser negativa");
+                var metodo = TintaHelper.Limpiar(a.metodo);
+                if (metodo == null) errores.Add($"{campo}.metodo es requerido");
+                else if (metodo.Length > MaxMetodo) errores.Add($"{campo}.metodo no puede exceder {MaxMetodo} caracteres");
+            }
+            foreach (var repetido in asignaciones.Where(a => a?.idLote != null).GroupBy(a => a.idLote!.Value).Where(g => g.Count() > 1))
+            {
+                errores.Add($"asignaciones: el lote {repetido.Key} está repetido");
+            }
+
+            // Lotes y motivos referenciados
+            var lotes = devoluciones.Select(d => d?.idLote).Concat(sobrantes.Select(s => s?.idLoteOrigen)).Concat(asignaciones.Select(a => a?.idLote))
+                .OfType<int>().Distinct().ToList();
+            var lotesExistentes = (await _context.tintaLote.Where(l => lotes.Contains(l.idLote)).Select(l => l.idLote).ToListAsync()).ToHashSet();
+            errores.AddRange(lotes.Where(l => !lotesExistentes.Contains(l)).Select(l => $"el lote {l} no existe"));
+
+            var sobrantesExistentes = devoluciones.Select(d => d?.idSobrante).OfType<int>().Distinct().ToList();
+            var sobrantesEncontrados = (await _context.tintaSobrante.Where(s => sobrantesExistentes.Contains(s.idSobrante)).Select(s => s.idSobrante).ToListAsync()).ToHashSet();
+            errores.AddRange(sobrantesExistentes.Where(s => !sobrantesEncontrados.Contains(s)).Select(s => $"el sobrante {s} no existe"));
+
+            var motivos = devoluciones.Select(d => d?.idMotivoDesecho).OfType<int>().Distinct().ToList();
+            var motivosActivos = (await _context.tintaMotivoDesecho.Where(m => motivos.Contains(m.idMotivoDesecho) && m.activo).Select(m => m.idMotivoDesecho).ToListAsync()).ToHashSet();
+            errores.AddRange(motivos.Where(m => !motivosActivos.Contains(m)).Select(m => $"el motivo de desecho {m} no existe o está inactivo"));
+
+            await TintaMovimientos.ValidarAsync(_context, movimientos,
+                new TintaMovimientos.Referencias(devoluciones: devoluciones.Count, sobrantes: sobrantes.Count), errores);
+
+            var estadosRequerimiento = await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteRequerimiento);
+            await TintaHelper.ValidarEventosAsync(_context, eventos, id, estadosRequerimiento, errores);
+
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = "Hay datos inválidos en la solicitud", errores });
+            }
+
+            // 2. Con el requerimiento bloqueado: estado esperado, asignaciones previas y existencia
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var (requerimiento, rechazo) = await TintaHelper.BloquearYValidarRequerimientoAsync(_context, id, idEstadoEsperado);
+            if (rechazo != null)
+            {
+                return rechazo;
+            }
+
+            var lotesAsignados = asignaciones.Select(a => a.idLote!.Value).ToList();
+            var yaAsignados = await _context.tintaAsignacionConsumo
+                .Where(a => a.idRequerimiento == id && lotesAsignados.Contains(a.idLote))
+                .Select(a => a.idLote)
+                .ToListAsync();
+            if (yaAsignados.Count > 0)
+            {
+                return Conflict(new { mensaje = $"El requerimiento ya tiene asignación de consumo para los lotes {string.Join(", ", yaAsignados)}" });
+            }
+
+            var sinExistencia = await TintaMovimientos.VerificarExistenciaAsync(_context, movimientos);
+            if (sinExistencia != null)
+            {
+                return Conflict(sinExistencia);
+            }
+
+            // 3. Sobrantes nuevos (SB-####, datos copiados del lote de origen), devoluciones, movimientos, asignaciones y cierre
+            var ahora = DateTime.Now;
+            var origenes = await _context.tintaLote
+                .Where(l => lotes.Contains(l.idLote))
+                .Select(l => new { l.idLote, l.idRecetaVersion, l.idRecetaVersionNavigation.idMaterial, l.idRecetaVersionNavigation.idRecetaNavigation.idColor })
+                .ToDictionaryAsync(l => l.idLote);
+
+            var siguienteSobrante = await SiguienteNumeroSobranteAsync();
+            var sobrantesNuevos = sobrantes.Select((s, i) =>
+            {
+                var origen = origenes[s.idLoteOrigen!.Value];
+                return new tintaSobrante
+                {
+                    codigo = $"{PrefijoSobrante}{siguienteSobrante + i:D4}",
+                    idColor = origen.idColor,
+                    idRecetaVersion = origen.idRecetaVersion,
+                    idMaterial = origen.idMaterial,
+                    idLoteOrigen = origen.idLote,
+                    idRequerimientoOrigen = id,
+                    ubicacion = TintaHelper.Limpiar(s.ubicacion)!,
+                    cieL = s.cieL,
+                    cieA = s.cieA,
+                    cieB = s.cieB,
+                    fechaOrigen = ahora,
+                    fechaVencimiento = s.fechaVencimiento,
+                    registradoPor = usuario,
+                    fechaRegistro = ahora
+                };
+            }).ToList();
+            _context.tintaSobrante.AddRange(sobrantesNuevos);
+
+            var devolucionesNuevas = devoluciones.Select(d => new tintaDevolucion
+            {
+                idRequerimiento = id,
+                idLote = d.idLote!.Value,
+                cantidad = d.cantidad!.Value,
+                utilizable = d.utilizable!.Value,
+                idSobrante = d.idSobrante,
+                idSobranteNavigation = d.indiceSobrante is int s ? sobrantesNuevos[s] : null,
+                idMotivoDesecho = d.idMotivoDesecho,
+                fechaDevolucion = ahora,
+                registradoPor = usuario,
+                fechaRegistro = ahora
+            }).ToList();
+            _context.tintaDevolucion.AddRange(devolucionesNuevas);
+
+            var destinos = new TintaMovimientos.Destinos { devoluciones = devolucionesNuevas, sobrantes = sobrantesNuevos };
+            foreach (var movimiento in movimientos)
+            {
+                _context.tintaMovimiento.Add(TintaMovimientos.Crear(movimiento, id, usuario, ahora, destinos));
+            }
+
+            _context.tintaAsignacionConsumo.AddRange(asignaciones.Select(a => new tintaAsignacionConsumo
+            {
+                idRequerimiento = id,
+                idLote = a.idLote!.Value,
+                cantidad = a.cantidad!.Value,
+                metodo = TintaHelper.Limpiar(a.metodo)!,
+                registradoPor = usuario,
+                fechaRegistro = ahora
+            }));
+
+            requerimiento!.fechaCierre = ahora;
+            TintaHelper.RegistrarTransicion(_context, requerimiento, TintaEstados.RequerimientoCerrada, eventos, usuario, ahora);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, id));
+        }
+
+        // Siguiente número SB-####; bloquea los sobrantes para que dos cierres no tomen el mismo código
+        private async Task<int> SiguienteNumeroSobranteAsync()
+        {
+            var codigos = await _context.tintaSobrante
+                .FromSqlInterpolated($"SELECT * FROM tintaSobrante WITH (UPDLOCK, HOLDLOCK) WHERE codigo LIKE {PrefijoSobrante + "%"}")
+                .Select(s => s.codigo)
+                .ToListAsync();
+            return codigos
+                .Select(c => int.TryParse(c[PrefijoSobrante.Length..], out var n) ? n : 0)
+                .DefaultIfEmpty(0)
+                .Max() + 1;
         }
     }
 }
