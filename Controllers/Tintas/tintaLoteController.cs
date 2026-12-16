@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sistema_Produccion_3_Backend.DTO.Tintas;
@@ -10,6 +11,9 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
     public class tintaLoteController : ControllerBase
     {
         private const string TipoExistenciaLote = "Lote";
+        private const string MensajeDatosInvalidos = "Hay datos inválidos en la solicitud";
+        private const int MaxUbicacion = 60;
+        private const decimal MaxGramos = 1_000_000_000;
 
         private readonly base_nuevaContext _context;
 
@@ -79,6 +83,193 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 .ToListAsync();
 
             return Ok(resultado);
+        }
+
+        // POST api/tintaLote/post
+        [HttpPost("post")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> PostTintaLote(AddTintaLoteDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idRequerimiento is not int idRequerimiento)
+            {
+                return BadRequest(new { mensaje = "idRequerimiento es requerido" });
+            }
+            if (dto.idEstadoRequerimientoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoRequerimientoEsperado es requerido" });
+            }
+            if (dto.lote is not { } lote)
+            {
+                return BadRequest(new { mensaje = "lote es requerido" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var componentes = dto.componentes ?? new List<TintaLoteComponenteDatosDto>();
+            var movimientos = dto.movimientos ?? new List<TintaMovimientoDto>();
+            var eventos = dto.eventos ?? new List<TintaRequerimientoEventoDto>();
+
+            if (lote.idRecetaVersion == null) errores.Add("lote.idRecetaVersion es requerido");
+            if (lote.cantidadPreparada is not decimal preparada || preparada <= 0 || preparada >= MaxGramos) errores.Add("lote.cantidadPreparada debe ser mayor a 0");
+            if (lote.cantidadSugerida is < 0 or >= MaxGramos) errores.Add("lote.cantidadSugerida no puede ser negativa");
+            if (TintaHelper.Limpiar(lote.ubicacion)?.Length > MaxUbicacion) errores.Add($"lote.ubicacion no puede exceder {MaxUbicacion} caracteres");
+
+            var formulador = TintaHelper.Limpiar(lote.formulador);
+            if (formulador == null)
+            {
+                errores.Add("lote.formulador es requerido");
+            }
+            else if (await TintaHelper.ObtenerUsuarioActivoAsync(_context, formulador) == null)
+            {
+                errores.Add($"lote.formulador {formulador} no existe o está inactivo");
+            }
+
+            if (componentes.Count == 0)
+            {
+                errores.Add("componentes debe tener al menos un elemento");
+            }
+            await ValidarComponentesAsync(componentes, errores);
+            await TintaMovimientos.ValidarAsync(_context, movimientos, new TintaMovimientos.Referencias(componentes: componentes.Count, loteNuevo: true), errores);
+
+            var estadosRequerimiento = await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteRequerimiento);
+            TintaHelper.ValidarEstadoNuevo(dto.idEstadoRequerimientoNuevo, estadosRequerimiento, "idEstadoRequerimientoNuevo", errores);
+            await TintaHelper.ValidarEventosAsync(_context, eventos, idRequerimiento, estadosRequerimiento, errores);
+
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            // 2. Con el requerimiento bloqueado: estado esperado, versión de receta del mismo color y existencia
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var (requerimiento, rechazo) = await TintaHelper.BloquearYValidarRequerimientoAsync(_context, idRequerimiento, idEstadoEsperado);
+            if (rechazo != null)
+            {
+                return rechazo;
+            }
+
+            var colorReceta = await _context.tintaRecetaVersion
+                .Where(v => v.idRecetaVersion == lote.idRecetaVersion)
+                .Select(v => (int?)v.idRecetaNavigation.idColor)
+                .FirstOrDefaultAsync();
+            if (colorReceta == null)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { $"lote.idRecetaVersion {lote.idRecetaVersion} no existe" } });
+            }
+            if (colorReceta != requerimiento!.idColor)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { $"lote.idRecetaVersion {lote.idRecetaVersion} es de otro color" } });
+            }
+
+            var sinExistencia = await TintaMovimientos.VerificarExistenciaAsync(_context, movimientos);
+            if (sinExistencia != null)
+            {
+                return Conflict(sinExistencia);
+            }
+
+            // 3. Lote con código LT-AA-#### (correlativo por año), componentes, movimientos y transición
+            var ahora = DateTime.Now;
+            var nuevo = new tintaLote
+            {
+                codigo = await SiguienteCodigoLoteAsync(ahora),
+                idRequerimientoOrigen = idRequerimiento,
+                idRecetaVersion = lote.idRecetaVersion!.Value,
+                cantidadSugerida = lote.cantidadSugerida,
+                cantidadPreparada = lote.cantidadPreparada!.Value,
+                ubicacion = TintaHelper.Limpiar(lote.ubicacion),
+                formulador = formulador!,
+                fechaPreparacion = ahora,
+                registradoPor = usuario,
+                fechaRegistro = ahora
+            };
+            var componentesNuevos = CrearComponentes(componentes, nuevo, esAjuste: false, idIntentoAjuste: null, usuario, ahora);
+            _context.tintaLote.Add(nuevo);
+
+            var destinos = new TintaMovimientos.Destinos { loteNuevo = nuevo, componentes = componentesNuevos };
+            foreach (var movimiento in movimientos)
+            {
+                _context.tintaMovimiento.Add(TintaMovimientos.Crear(movimiento, idRequerimiento, usuario, ahora, destinos));
+            }
+
+            TintaHelper.RegistrarTransicion(_context, requerimiento, dto.idEstadoRequerimientoNuevo, eventos, usuario, ahora, loteNuevo: nuevo);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
+        }
+
+        // Cada componente es una tinta base o un sobrante (CK_TINTA_LOTE_COMPONENTE_ORIGEN), con gramos reales > 0
+        private async Task ValidarComponentesAsync(List<TintaLoteComponenteDatosDto> componentes, List<string> errores)
+        {
+            for (var i = 0; i < componentes.Count; i++)
+            {
+                var c = componentes[i];
+                var campo = $"componentes[{i}]";
+                if (c == null)
+                {
+                    errores.Add($"{campo} viene vacío");
+                    continue;
+                }
+                if ((c.idTintaBase == null) == (c.idSobrante == null))
+                {
+                    errores.Add($"{campo} debe indicar exactamente uno: idTintaBase o idSobrante");
+                }
+                if (c.gramosReales is not decimal reales || reales <= 0 || reales >= MaxGramos)
+                {
+                    errores.Add($"{campo}.gramosReales debe ser mayor a 0");
+                }
+                if (c.gramosCalculados is < 0 or >= MaxGramos)
+                {
+                    errores.Add($"{campo}.gramosCalculados no puede ser negativo");
+                }
+            }
+
+            var bases = componentes.Where(c => c?.idTintaBase != null).Select(c => c!.idTintaBase!.Value).Distinct().ToList();
+            var sobrantes = componentes.Where(c => c?.idSobrante != null).Select(c => c!.idSobrante!.Value).Distinct().ToList();
+            var basesExistentes = (await _context.tintaBase.Where(b => bases.Contains(b.idTintaBase)).Select(b => b.idTintaBase).ToListAsync()).ToHashSet();
+            var sobrantesExistentes = (await _context.tintaSobrante.Where(s => sobrantes.Contains(s.idSobrante)).Select(s => s.idSobrante).ToListAsync()).ToHashSet();
+            errores.AddRange(bases.Where(b => !basesExistentes.Contains(b)).Select(b => $"componentes: la tinta base {b} no existe"));
+            errores.AddRange(sobrantes.Where(s => !sobrantesExistentes.Contains(s)).Select(s => $"componentes: el sobrante {s} no existe"));
+        }
+
+        private List<tintaLoteComponente> CrearComponentes(List<TintaLoteComponenteDatosDto> componentes, tintaLote lote,
+            bool esAjuste, int? idIntentoAjuste, string usuario, DateTime ahora)
+        {
+            var nuevos = componentes.Select(c => new tintaLoteComponente
+            {
+                idLoteNavigation = lote,
+                idTintaBase = c.idTintaBase,
+                idSobrante = c.idSobrante,
+                gramosCalculados = c.gramosCalculados,
+                gramosReales = c.gramosReales!.Value,
+                esAjuste = esAjuste,
+                idIntentoAjuste = idIntentoAjuste,
+                registradoPor = usuario,
+                fechaRegistro = ahora
+            }).ToList();
+            _context.tintaLoteComponente.AddRange(nuevos);
+            return nuevos;
+        }
+
+        // Siguiente código LT-AA-#### del año; bloquea los lotes del año para que dos altas no tomen el mismo
+        private async Task<string> SiguienteCodigoLoteAsync(DateTime fecha)
+        {
+            var prefijo = $"LT-{fecha:yy}-";
+            var codigos = await _context.tintaLote
+                .FromSqlInterpolated($"SELECT * FROM tintaLote WITH (UPDLOCK, HOLDLOCK) WHERE codigo LIKE {prefijo + "%"}")
+                .Select(l => l.codigo)
+                .ToListAsync();
+            var siguiente = codigos
+                .Select(c => int.TryParse(c[prefijo.Length..], out var n) ? n : 0)
+                .DefaultIfEmpty(0)
+                .Max() + 1;
+            return $"{prefijo}{siguiente:D4}";
         }
     }
 }

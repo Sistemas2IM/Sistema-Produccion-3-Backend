@@ -50,5 +50,8 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public int? idIntento { get; set; }
 
         public int? idLote { get; set; }
+
+        // true para ligar el evento al lote que se crea en la misma llamada (T25)
+        public bool? alLoteNuevo { get; set; }
     }
 }

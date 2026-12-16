@@ -140,6 +140,65 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 fecha = fecha
             };
 
+        // Bloquea el requerimiento y revisa existencia, archivado y estado esperado (debe llamarse dentro de una transacción).
+        // Devuelve el requerimiento con seguimiento o la respuesta de rechazo
+        public static async Task<(tintaRequerimiento? requerimiento, ObjectResult? rechazo)> BloquearYValidarRequerimientoAsync(
+            base_nuevaContext context, int idRequerimiento, int idEstadoEsperado)
+        {
+            var requerimiento = await BloquearRequerimientoAsync(context, idRequerimiento);
+            if (requerimiento == null)
+            {
+                return (null, new NotFoundObjectResult(new { mensaje = $"No se encontró el requerimiento con el id {idRequerimiento}" }));
+            }
+            if (requerimiento.archivado)
+            {
+                return (null, new ConflictObjectResult(new { mensaje = "El requerimiento está archivado" }));
+            }
+            if (requerimiento.idEstado != idEstadoEsperado)
+            {
+                return (null, new ConflictObjectResult(new
+                {
+                    mensaje = "El requerimiento cambió de estado; actualice e intente de nuevo",
+                    idEstadoActual = requerimiento.idEstado
+                }));
+            }
+
+            return (requerimiento, null);
+        }
+
+        // El estado nuevo de una acción debe ser de requerimiento y no 45 Cerrada (el cierre tiene su endpoint)
+        public static void ValidarEstadoNuevo(int? idEstadoNuevo, HashSet<int> estadosRequerimiento, string campo, List<string> errores)
+        {
+            if (idEstadoNuevo is int estado && (estado == TintaEstados.RequerimientoCerrada || !estadosRequerimiento.Contains(estado)))
+            {
+                errores.Add($"{campo} {estado} no es un estado válido para esta acción");
+            }
+        }
+
+        // Estado nuevo (si viene), auditoría y eventos. Los eventos sin idIntento se ligan a idIntento
+        // y los marcados con alLoteNuevo al lote que se crea en la misma llamada
+        public static void RegistrarTransicion(base_nuevaContext context, tintaRequerimiento requerimiento, int? idEstadoNuevo,
+            List<TintaRequerimientoEventoDto> eventos, string usuario, DateTime fecha, int? idIntento = null, tintaLote? loteNuevo = null)
+        {
+            if (idEstadoNuevo is int estado)
+            {
+                requerimiento.idEstado = estado;
+            }
+            requerimiento.actualizadoPor = usuario;
+            requerimiento.fechaActualizacion = fecha;
+
+            foreach (var evento in eventos)
+            {
+                var registro = CrearEvento(requerimiento.idRequerimiento, evento, usuario, fecha);
+                registro.idIntento ??= idIntento;
+                if (evento.alLoteNuevo == true && loteNuevo != null)
+                {
+                    registro.idLoteNavigation = loteNuevo;
+                }
+                context.bitacoraRequerimientoTinta.Add(registro);
+            }
+        }
+
         // Texto vacío o solo espacios se guarda como null
         public static string? Limpiar(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 

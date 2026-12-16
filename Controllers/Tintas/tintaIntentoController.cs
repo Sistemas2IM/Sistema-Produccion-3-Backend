@@ -609,22 +609,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
         private async Task<(tintaRequerimiento? requerimiento, ActionResult? rechazo)> BloquearYValidarRequerimientoAsync(
             int idRequerimiento, int idEstadoEsperado, int? idRecetaVersionBase)
         {
-            var requerimiento = await TintaHelper.BloquearRequerimientoAsync(_context, idRequerimiento);
-            if (requerimiento == null)
+            var (requerimiento, rechazo) = await TintaHelper.BloquearYValidarRequerimientoAsync(_context, idRequerimiento, idEstadoEsperado);
+            if (rechazo != null)
             {
-                return (null, NotFound(new { mensaje = $"No se encontró el requerimiento con el id {idRequerimiento}" }));
-            }
-            if (requerimiento.archivado)
-            {
-                return (null, Conflict(new { mensaje = "El requerimiento está archivado" }));
-            }
-            if (requerimiento.idEstado != idEstadoEsperado)
-            {
-                return (null, Conflict(new
-                {
-                    mensaje = "El requerimiento cambió de estado; actualice e intente de nuevo",
-                    idEstadoActual = requerimiento.idEstado
-                }));
+                return (null, rechazo);
             }
 
             // La versión base debe ser de la receta del mismo color que el requerimiento
@@ -638,7 +626,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
                 {
                     return (null, BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { $"intento.idRecetaVersionBase {idVersion} no existe" } }));
                 }
-                if (colorReceta != requerimiento.idColor)
+                if (colorReceta != requerimiento!.idColor)
                 {
                     return (null, BadRequest(new { mensaje = MensajeDatosInvalidos, errores = new[] { $"intento.idRecetaVersionBase {idVersion} es de otro color" } }));
                 }
@@ -667,22 +655,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
         // Estado nuevo del requerimiento (si viene) y eventos; los eventos sin idIntento quedan ligados al intento
         private void ActualizarRequerimiento(tintaRequerimiento requerimiento, int? idEstadoNuevo,
-            List<TintaRequerimientoEventoDto> eventos, int idIntento, string usuario, DateTime ahora)
-        {
-            if (idEstadoNuevo is int estadoNuevo)
-            {
-                requerimiento.idEstado = estadoNuevo;
-            }
-            requerimiento.actualizadoPor = usuario;
-            requerimiento.fechaActualizacion = ahora;
-
-            foreach (var evento in eventos)
-            {
-                var registro = TintaHelper.CrearEvento(requerimiento.idRequerimiento, evento, usuario, ahora);
-                registro.idIntento ??= idIntento;
-                _context.bitacoraRequerimientoTinta.Add(registro);
-            }
-        }
+            List<TintaRequerimientoEventoDto> eventos, int idIntento, string usuario, DateTime ahora) =>
+            TintaHelper.RegistrarTransicion(_context, requerimiento, idEstadoNuevo, eventos, usuario, ahora, idIntento);
 
         // Acepta el tipo sin importar mayúsculas o tilde y lo devuelve como lo exige CK_TINTA_INTENTO_TIPO
         private static string? NormalizarTipo(string? tipo)
