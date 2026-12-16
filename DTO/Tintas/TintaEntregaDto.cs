@@ -20,4 +20,20 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
 
         public string? usuario { get; set; }
     }
+
+    // Confirmación de lo recibido en máquina; aquí baja la existencia del lote (T28)
+    public class RecepcionTintaEntregaDto
+    {
+        public int? idEstadoRequerimientoEsperado { get; set; }
+
+        public int? idEstadoRequerimientoNuevo { get; set; }
+
+        public decimal? cantidadRecibida { get; set; }
+
+        public List<TintaMovimientoDto>? movimientos { get; set; }
+
+        public List<TintaRequerimientoEventoDto>? eventos { get; set; }
+
+        public string? usuario { get; set; }
+    }
 }

@@ -104,5 +104,93 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
 
             return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
         }
+
+        // PUT api/tintaEntrega/put/77/recepcion
+        [HttpPut("put/{id:int}/recepcion")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> PutRecepcion(int id, RecepcionTintaEntregaDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idEstadoRequerimientoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoRequerimientoEsperado es requerido" });
+            }
+
+            // El requerimiento sale de la entrega
+            var idRequerimiento = await _context.tintaEntrega
+                .Where(e => e.idEntrega == id)
+                .Select(e => (int?)e.idRequerimiento)
+                .FirstOrDefaultAsync();
+            if (idRequerimiento == null)
+            {
+                return NotFound(new { mensaje = $"No se encontró la entrega con el id {id}" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var movimientos = dto.movimientos ?? new List<TintaMovimientoDto>();
+            var eventos = dto.eventos ?? new List<TintaRequerimientoEventoDto>();
+
+            if (dto.cantidadRecibida is not decimal recibida || recibida < 0 || recibida >= MaxGramos)
+            {
+                errores.Add("cantidadRecibida es requerida y no puede ser negativa");
+            }
+            await TintaMovimientos.ValidarAsync(_context, movimientos, new TintaMovimientos.Referencias(), errores);
+
+            var estadosRequerimiento = await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteRequerimiento);
+            TintaHelper.ValidarEstadoNuevo(dto.idEstadoRequerimientoNuevo, estadosRequerimiento, "idEstadoRequerimientoNuevo", errores);
+            await TintaHelper.ValidarEventosAsync(_context, eventos, idRequerimiento.Value, estadosRequerimiento, errores);
+
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            // 2. Con el requerimiento bloqueado: estado esperado, entrega pendiente y existencia del lote
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var (requerimiento, rechazo) = await TintaHelper.BloquearYValidarRequerimientoAsync(_context, idRequerimiento.Value, idEstadoEsperado);
+            if (rechazo != null)
+            {
+                return rechazo;
+            }
+
+            var entrega = await _context.tintaEntrega.FirstAsync(e => e.idEntrega == id);
+            if (entrega.recibido)
+            {
+                return Conflict(new { mensaje = $"La entrega {entrega.numero} ya estaba recibida" });
+            }
+
+            var sinExistencia = await TintaMovimientos.VerificarExistenciaAsync(_context, movimientos);
+            if (sinExistencia != null)
+            {
+                return Conflict(sinExistencia);
+            }
+
+            // 3. Recepción, movimientos ligados a la entrega y transición
+            var ahora = DateTime.Now;
+            entrega.recibido = true;
+            entrega.cantidadRecibida = dto.cantidadRecibida;
+            entrega.recibidoPor = usuario;
+            entrega.fechaRecepcion = ahora;
+            entrega.actualizadoPor = usuario;
+            entrega.fechaActualizacion = ahora;
+
+            var destinos = new TintaMovimientos.Destinos { entrega = entrega };
+            foreach (var movimiento in movimientos)
+            {
+                _context.tintaMovimiento.Add(TintaMovimientos.Crear(movimiento, idRequerimiento, usuario, ahora, destinos));
+            }
+
+            TintaHelper.RegistrarTransicion(_context, requerimiento!, dto.idEstadoRequerimientoNuevo, eventos, usuario, ahora);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento.Value));
+        }
     }
 }
