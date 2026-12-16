@@ -11,6 +11,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
     {
         public const int TipoReporteRequerimiento = 16;
         public const int TipoReporteIntento = 17;
+        public const int TipoReporteSolicitud = 18;
 
         public const int RequerimientoPendiente = 37;
         public const int RequerimientoCerrada = 45;

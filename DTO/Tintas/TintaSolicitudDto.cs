@@ -105,4 +105,40 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public DateTime? fechaRecepcion { get; set; }
     }
 
+    // Alta de una solicitud con sus líneas y los requerimientos que pasan a Pendiente material (T36)
+    public class AddTintaSolicitudDto
+    {
+        public string? motivo { get; set; }
+
+        // Estado inicial de la solicitud (tipoReporte 18)
+        public int? idEstado { get; set; }
+
+        public List<AddTintaSolicitudLineaDto>? lineas { get; set; }
+
+        public List<TintaSolicitudTransicionDto>? requerimientos { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
+    public class AddTintaSolicitudLineaDto
+    {
+        public int? idTintaBase { get; set; }
+
+        // En la unidad de SAP
+        public decimal? cantidadSolicitada { get; set; }
+    }
+
+    // Transición de un requerimiento ligado a la solicitud
+    public class TintaSolicitudTransicionDto
+    {
+        public int? idRequerimiento { get; set; }
+
+        public int? idEstadoEsperado { get; set; }
+
+        public int? idEstadoNuevo { get; set; }
+
+        public int? idEstadoPrevio { get; set; }
+
+        public List<TintaRequerimientoEventoDto>? eventos { get; set; }
+    }
 }
