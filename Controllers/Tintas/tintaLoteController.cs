@@ -204,6 +204,149 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
         }
 
+        // POST api/tintaLote/post/412/ajuste
+        [HttpPost("post/{id:int}/ajuste")]
+        public async Task<ActionResult<TintaRequerimientoDetalleDto>> PostAjuste(int id, AjusteTintaLoteDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+            if (dto.idRequerimiento is not int idRequerimiento)
+            {
+                return BadRequest(new { mensaje = "idRequerimiento es requerido" });
+            }
+            if (dto.idEstadoRequerimientoEsperado is not int idEstadoEsperado)
+            {
+                return BadRequest(new { mensaje = "idEstadoRequerimientoEsperado es requerido" });
+            }
+            if (!await _context.tintaLote.AnyAsync(l => l.idLote == id))
+            {
+                return NotFound(new { mensaje = $"No se encontró el lote con el id {id}" });
+            }
+
+            // 1. Validaciones que no dependen del estado actual
+            var errores = new List<string>();
+            var componentes = dto.componentes ?? new List<TintaLoteComponenteDatosDto>();
+            var movimientos = dto.movimientos ?? new List<TintaMovimientoDto>();
+            var eventos = dto.eventos ?? new List<TintaRequerimientoEventoDto>();
+
+            // Los componentes de ajuste exigen el intento que los originó (CK_TINTA_LOTE_COMPONENTE_AJUSTE)
+            if (dto.idIntentoAjuste is not int idIntentoAjuste)
+            {
+                errores.Add("idIntentoAjuste es requerido");
+            }
+            else
+            {
+                var intento = await _context.tintaIntento
+                    .Where(i => i.idIntento == idIntentoAjuste)
+                    .Select(i => new { i.idRequerimiento, i.idEstado })
+                    .FirstOrDefaultAsync();
+                if (intento == null || intento.idRequerimiento != idRequerimiento)
+                {
+                    errores.Add($"idIntentoAjuste {idIntentoAjuste} no es un intento de este requerimiento");
+                }
+                else if (intento.idEstado != TintaEstados.IntentoAprobado)
+                {
+                    errores.Add($"idIntentoAjuste {idIntentoAjuste} debe estar aprobado");
+                }
+            }
+
+            if (componentes.Count == 0)
+            {
+                errores.Add("componentes debe tener al menos un elemento");
+            }
+            await ValidarComponentesAsync(componentes, errores);
+            await TintaMovimientos.ValidarAsync(_context, movimientos, new TintaMovimientos.Referencias(componentes: componentes.Count), errores);
+
+            var recibidoPor = TintaHelper.Limpiar(dto.entrega?.recibidoPor);
+            if (dto.entrega is not { } entrega)
+            {
+                errores.Add("entrega es requerida");
+            }
+            else
+            {
+                if (entrega.cantidad is not decimal cantidad || cantidad <= 0 || cantidad >= MaxGramos) errores.Add("entrega.cantidad debe ser mayor a 0");
+                if (entrega.cantidadRecibida is not decimal recibida || recibida < 0 || recibida >= MaxGramos) errores.Add("entrega.cantidadRecibida es requerida y no puede ser negativa");
+                if (recibidoPor == null)
+                {
+                    errores.Add("entrega.recibidoPor es requerido");
+                }
+                else if (await TintaHelper.ObtenerUsuarioActivoAsync(_context, recibidoPor) == null)
+                {
+                    errores.Add($"entrega.recibidoPor {recibidoPor} no existe o está inactivo");
+                }
+                if (entrega.idMaquina is int idMaquina && !await _context.maquinas.AnyAsync(m => m.idMaquina == idMaquina))
+                {
+                    errores.Add($"entrega.idMaquina {idMaquina} no existe");
+                }
+            }
+
+            var estadosRequerimiento = await TintaHelper.ObtenerEstadosAsync(_context, TintaEstados.TipoReporteRequerimiento);
+            TintaHelper.ValidarEstadoNuevo(dto.idEstadoRequerimientoNuevo, estadosRequerimiento, "idEstadoRequerimientoNuevo", errores);
+            await TintaHelper.ValidarEventosAsync(_context, eventos, idRequerimiento, estadosRequerimiento, errores);
+
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = MensajeDatosInvalidos, errores });
+            }
+
+            // 2. Con el requerimiento bloqueado: estado esperado y existencia de lo que se consume
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+
+            var (requerimiento, rechazo) = await TintaHelper.BloquearYValidarRequerimientoAsync(_context, idRequerimiento, idEstadoEsperado);
+            if (rechazo != null)
+            {
+                return rechazo;
+            }
+
+            var sinExistencia = await TintaMovimientos.VerificarExistenciaAsync(_context, movimientos);
+            if (sinExistencia != null)
+            {
+                return Conflict(sinExistencia);
+            }
+
+            // 3. Componentes de ajuste, entrega ya recibida (sin movimiento del lote), movimientos y transición
+            var ahora = DateTime.Now;
+            var lote = await _context.tintaLote.FirstAsync(l => l.idLote == id);
+            var componentesNuevos = CrearComponentes(componentes, lote, esAjuste: true, dto.idIntentoAjuste, usuario, ahora);
+
+            // El bloqueo del requerimiento evita que dos entregas tomen el mismo número
+            var numeroEntrega = (await _context.tintaEntrega
+                .Where(e => e.idRequerimiento == idRequerimiento)
+                .MaxAsync(e => (int?)e.numero) ?? 0) + 1;
+            _context.tintaEntrega.Add(new tintaEntrega
+            {
+                idRequerimiento = idRequerimiento,
+                idLote = id,
+                numero = numeroEntrega,
+                cantidad = dto.entrega!.cantidad!.Value,
+                idMaquina = dto.entrega.idMaquina,
+                entregadoPor = usuario,
+                fechaEntrega = ahora,
+                recibido = true,
+                cantidadRecibida = dto.entrega.cantidadRecibida,
+                recibidoPor = recibidoPor,
+                fechaRecepcion = ahora,
+                registradoPor = usuario,
+                fechaRegistro = ahora
+            });
+
+            var destinos = new TintaMovimientos.Destinos { componentes = componentesNuevos };
+            foreach (var movimiento in movimientos)
+            {
+                _context.tintaMovimiento.Add(TintaMovimientos.Crear(movimiento, idRequerimiento, usuario, ahora, destinos));
+            }
+
+            TintaHelper.RegistrarTransicion(_context, requerimiento!, dto.idEstadoRequerimientoNuevo, eventos, usuario, ahora, dto.idIntentoAjuste);
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Ok(await TintaRequerimientoDetalle.ObtenerAsync(_context, idRequerimiento));
+        }
+
         // Cada componente es una tinta base o un sobrante (CK_TINTA_LOTE_COMPONENTE_ORIGEN), con gramos reales > 0
         private async Task ValidarComponentesAsync(List<TintaLoteComponenteDatosDto> componentes, List<string> errores)
         {

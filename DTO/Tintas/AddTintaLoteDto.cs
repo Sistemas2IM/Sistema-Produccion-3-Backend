@@ -44,4 +44,39 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
 
         public decimal? gramosReales { get; set; }
     }
+
+    // Ajuste de color en máquina sobre un lote (T26)
+    public class AjusteTintaLoteDto
+    {
+        public int? idRequerimiento { get; set; }
+
+        public int? idEstadoRequerimientoEsperado { get; set; }
+
+        public int? idEstadoRequerimientoNuevo { get; set; }
+
+        // Intento de ajuste aprobado que originó los gramos agregados
+        public int? idIntentoAjuste { get; set; }
+
+        public List<TintaLoteComponenteDatosDto>? componentes { get; set; }
+
+        public List<TintaMovimientoDto>? movimientos { get; set; }
+
+        // Entrega ya recibida por la misma cantidad, para que el balance cuadre
+        public TintaEntregaAjusteDto? entrega { get; set; }
+
+        public List<TintaRequerimientoEventoDto>? eventos { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
+    public class TintaEntregaAjusteDto
+    {
+        public decimal? cantidad { get; set; }
+
+        public int? idMaquina { get; set; }
+
+        public decimal? cantidadRecibida { get; set; }
+
+        public string? recibidoPor { get; set; }
+    }
 }
