@@ -18,6 +18,8 @@ namespace Sistema_Produccion_3_Backend.DTO.Flags.FlagDocumento
 
         public string? efecto { get; set; }
 
+        public string? icono { get; set; }
+
         public bool puedeQuitarse { get; set; }
 
         public int? tipoDocumento { get; set; }

@@ -1703,6 +1703,7 @@ namespace Sistema_Produccion_3_Backend.AutomapperProfiles
                 .ForMember(dest => dest.nombre, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.nombre : null))
                 .ForMember(dest => dest.color, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.color : null))
                 .ForMember(dest => dest.efecto, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.efecto : null))
+                .ForMember(dest => dest.icono, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.icono : null))
                 .ForMember(dest => dest.puedeQuitarse, opt => opt.MapFrom(src => src.idFlagNavigation != null && src.idFlagNavigation.permiteQuitarManual))
                 .ReverseMap();
             CreateMap<UpdateFlagDocumentoDto, flagDocumento>()
