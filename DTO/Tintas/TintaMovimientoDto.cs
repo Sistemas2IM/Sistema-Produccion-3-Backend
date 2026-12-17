@@ -33,4 +33,10 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         // true para el lote que se crea en la misma llamada
         public bool? alLoteNuevo { get; set; }
     }
+
+    // Ajuste por conteo físico o carga inicial de un ítem; solo Ajuste e Inicial (T43)
+    public class AddTintaMovimientoDto : TintaMovimientoDto
+    {
+        public string? usuario { get; set; }
+    }
 }

@@ -137,6 +137,52 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             return Ok(new TintaKardexDto { total = total, items = items });
         }
 
+        // POST api/tintaMovimiento/post
+        [HttpPost("post")]
+        public async Task<IActionResult> PostTintaMovimiento(AddTintaMovimientoDto dto)
+        {
+            var usuario = await TintaHelper.ObtenerUsuarioActivoAsync(_context, dto.usuario);
+            if (usuario == null)
+            {
+                return BadRequest(new { mensaje = TintaHelper.MensajeUsuarioInvalido });
+            }
+
+            // Solo Ajuste e Inicial: los demás tipos nacen dentro de las acciones de requerimientos, sobrantes y solicitudes
+            var errores = new List<string>();
+            var tipo = TintaMovimientos.NormalizarTipo(dto.tipoMovimiento);
+            if (tipo != null && tipo != TintaMovimientos.Ajuste && tipo != TintaMovimientos.Inicial)
+            {
+                errores.Add("tipoMovimiento debe ser Ajuste o Inicial");
+            }
+
+            // Mismas reglas que cualquier movimiento: un solo ítem existente, signo, motivo en Ajuste; sin referencias a filas nuevas
+            var movimientos = new List<TintaMovimientoDto> { dto };
+            var erroresMovimiento = new List<string>();
+            await TintaMovimientos.ValidarAsync(_context, movimientos, new TintaMovimientos.Referencias(), erroresMovimiento);
+            errores.AddRange(erroresMovimiento.Select(e => e.Replace("movimientos[0].", "").Replace("movimientos[0] ", "").Replace("movimientos: ", "")));
+            if (errores.Count > 0)
+            {
+                return BadRequest(new { mensaje = "Hay datos inválidos en la solicitud", errores });
+            }
+
+            // Un ajuste negativo no puede dejar el ítem en negativo (se revisa con el saldo bloqueado)
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
+
+            var sinExistencia = await TintaMovimientos.VerificarExistenciaAsync(_context, movimientos);
+            if (sinExistencia != null)
+            {
+                return Conflict(sinExistencia);
+            }
+
+            var registro = TintaMovimientos.Crear(dto, null, usuario, DateTime.Now, new TintaMovimientos.Destinos());
+            _context.tintaMovimiento.Add(registro);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            var mensaje = tipo == TintaMovimientos.Ajuste ? "Ajuste registrado." : "Carga inicial registrada.";
+            return StatusCode(StatusCodes.Status201Created, new { idMovimiento = registro.idMovimiento, message = mensaje });
+        }
+
         private static string? NormalizarTipoExistencia(string? valor) =>
             TintaHelper.Limpiar(valor)?.ToLowerInvariant() switch
             {
