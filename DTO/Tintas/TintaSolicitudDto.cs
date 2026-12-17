@@ -179,6 +179,16 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public string? usuario { get; set; }
     }
 
+    // Marca o desmarca la línea en compras (T40)
+    public class EnComprasTintaSolicitudLineaDto
+    {
+        public bool? enCompras { get; set; }
+
+        public TintaSolicitudEstadoDto? solicitud { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
     public class TintaSolicitudEstadoDto
     {
         public int? idEstadoEsperado { get; set; }
