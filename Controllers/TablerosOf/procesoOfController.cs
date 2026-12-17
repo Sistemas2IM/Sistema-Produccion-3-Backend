@@ -1414,6 +1414,16 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
                     dto.DetalleProceso = _mapper.Map<ProcesosFlexoDto>(detalles.GetValueOrDefault(dto.idProceso));
             }
 
+            // 🚀 FLAGS ACTIVAS: una sola consulta para todos los procesos del tablero
+            var flagsDict = await _flagService.ObtenerActivasAsync((int)TiposDocumento.ProcesoOf, idsProcesos);
+
+            foreach (var dto in dtos)
+            {
+                dto.flagDocumentoDTO = flagsDict.TryGetValue(dto.idProceso, out var flags)
+                    ? flags
+                    : new List<FlagDocumentoDto>();
+            }
+
             return Ok(dtos);
         }
 
