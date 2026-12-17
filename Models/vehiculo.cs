@@ -46,6 +46,9 @@ public partial class vehiculo
     [Column(TypeName = "datetime")]
     public DateTime? fechaActualizacion { get; set; }
 
+    [Column(TypeName = "numeric(6, 2)")]
+    public decimal? capacidadTanqueGal { get; set; }
+
     [ForeignKey("actualizadoPor")]
     [InverseProperty("vehiculoactualizadoPorNavigation")]
     public virtual usuario actualizadoPorNavigation { get; set; }

@@ -127,6 +127,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "[dbo].[conceptoGasto]",
+         "ObjectType": 0
+      },
+      {
          "Name": "[dbo].[conciliacion]",
          "ObjectType": 0
       },

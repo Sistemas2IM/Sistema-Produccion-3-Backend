@@ -53,7 +53,8 @@ public partial class giraRuta
     [Column(TypeName = "numeric(20, 2)")]
     public decimal? montoCombustibleSalida { get; set; }
 
-    public byte? nivelCombustibleSalida { get; set; }
+    [Column(TypeName = "numeric(4, 1)")]
+    public decimal? nivelCombustibleSalida { get; set; }
 
     [Column(TypeName = "datetime")]
     public DateTime? fechaSalidaReal { get; set; }
@@ -75,7 +76,8 @@ public partial class giraRuta
     [Column(TypeName = "numeric(20, 2)")]
     public decimal? montoCombustibleRetorno { get; set; }
 
-    public byte? nivelCombustibleRetorno { get; set; }
+    [Column(TypeName = "numeric(4, 1)")]
+    public decimal? nivelCombustibleRetorno { get; set; }
 
     public int idEstado { get; set; }
 
@@ -97,6 +99,8 @@ public partial class giraRuta
     public bool cancelado { get; set; }
 
     public bool archivado { get; set; }
+
+    public bool pasarPendientes { get; set; }
 
     [ForeignKey("actualizadoPor")]
     [InverseProperty("giraRutaactualizadoPorNavigation")]

@@ -65,6 +65,8 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<componenteProduccion> componenteProduccion { get; set; }
 
+    public virtual DbSet<conceptoGasto> conceptoGasto { get; set; }
+
     public virtual DbSet<conciliacion> conciliacion { get; set; }
 
     public virtual DbSet<condicionInicial> condicionInicial { get; set; }
@@ -780,6 +782,15 @@ public partial class base_nuevaContext : DbContext
             entity.HasOne(d => d.tipoSalidaNavigation).WithMany(p => p.componenteProducciontipoSalidaNavigation).HasConstraintName("TIPO_SALIDA_FK");
         });
 
+        modelBuilder.Entity<conceptoGasto>(entity =>
+        {
+            entity.HasKey(e => e.idConcepto).HasName("PK_CONCEPTO_GASTO");
+
+            entity.Property(e => e.activo)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_CONCEPTO_GASTO_ACTIVO");
+        });
+
         modelBuilder.Entity<conciliacion>(entity =>
         {
             entity.HasKey(e => e.idConciliacion).HasName("PK_CONCILIACION");
@@ -1383,6 +1394,9 @@ public partial class base_nuevaContext : DbContext
                 .HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_FECHA");
             entity.Property(e => e.fondoCajaChica).HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_FONDO");
             entity.Property(e => e.motorista).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+            entity.Property(e => e.pasarPendientes)
+                .HasDefaultValue(true)
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_GIRA_PASAR_PENDIENTES");
             entity.Property(e => e.registradoPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
             entity.Property(e => e.salidaAutorizadaPor).UseCollation("SQL_Latin1_General_CP1_CI_AS");
 
