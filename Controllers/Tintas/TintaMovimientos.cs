@@ -33,6 +33,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             public List<tintaDevolucion> devoluciones { get; init; } = new();
             public List<tintaSobrante> sobrantes { get; init; } = new();
             public tintaEntrega? entrega { get; init; }
+            public tintaSolicitudEntrega? entregaBodega { get; init; }
         }
 
         // Valida formato, signo, referencias y existencia de los ítems; agrega los problemas a errores
@@ -195,6 +196,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             if (m.indiceComponente is int c) movimiento.idLoteComponenteNavigation = destinos.componentes[c];
             if (m.indiceDevolucion is int d) movimiento.idDevolucionNavigation = destinos.devoluciones[d];
             if (destinos.entrega != null) movimiento.idEntregaNavigation = destinos.entrega;
+            if (destinos.entregaBodega != null) movimiento.idEntregaBodegaNavigation = destinos.entregaBodega;
 
             return movimiento;
         }

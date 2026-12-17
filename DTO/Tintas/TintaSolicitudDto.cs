@@ -165,6 +165,20 @@ namespace Sistema_Produccion_3_Backend.DTO.Tintas
         public string? usuario { get; set; }
     }
 
+    // El laboratorio confirma lo recibido de bodega; aquí entra la existencia (T39)
+    public class RecepcionTintaSolicitudEntregaDto
+    {
+        // Entradas en gramos (cantidad × factorGramos, calculado por el frontend)
+        public List<TintaMovimientoDto>? movimientos { get; set; }
+
+        public TintaSolicitudEstadoDto? solicitud { get; set; }
+
+        // Requerimientos que se liberan si la solicitud queda completa
+        public List<TintaSolicitudTransicionDto>? requerimientos { get; set; }
+
+        public string? usuario { get; set; }
+    }
+
     public class TintaSolicitudEstadoDto
     {
         public int? idEstadoEsperado { get; set; }
