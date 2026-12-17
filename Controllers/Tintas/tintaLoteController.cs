@@ -22,6 +22,82 @@ namespace Sistema_Produccion_3_Backend.Controllers.Tintas
             _context = context;
         }
 
+        // GET api/tintaLote/get?soloConExistencia=true&desde=2026-12-01&idColor=12
+        [HttpGet("get")]
+        public async Task<ActionResult<IEnumerable<TintaLoteListaDto>>> GetTintaLote(
+            [FromQuery] DateTime? desde,
+            [FromQuery] int? idColor,
+            [FromQuery] bool soloConExistencia = true)
+        {
+            var lotes = _context.tintaLote.AsNoTracking();
+
+            if (desde is DateTime fecha)
+            {
+                lotes = lotes.Where(l => l.fechaPreparacion >= fecha);
+            }
+            if (idColor is int color)
+            {
+                lotes = lotes.Where(l => l.idRecetaVersionNavigation.idRecetaNavigation.idColor == color);
+            }
+
+            var existencias = _context.vw_existenciaTinta.Where(e => e.tipoExistencia == TipoExistenciaLote);
+
+            // Existencia desde vw_existenciaTinta; un lote sin movimientos queda en 0
+            var conExistencia = from l in lotes
+                                join e in existencias on (int?)l.idLote equals e.idExistencia into ex
+                                from e in ex.DefaultIfEmpty()
+                                select new { l, existencia = e.existenciaGramos ?? 0 };
+
+            if (soloConExistencia)
+            {
+                conExistencia = conExistencia.Where(x => x.existencia > 0);
+            }
+
+            var resultado = await conExistencia
+                .OrderByDescending(x => x.l.fechaPreparacion)
+                .ThenByDescending(x => x.l.idLote)
+                .Select(x => new TintaLoteListaDto
+                {
+                    idLote = x.l.idLote,
+                    codigo = x.l.codigo,
+                    color = new TintaRequerimientoColorDto
+                    {
+                        idColor = x.l.idRecetaVersionNavigation.idRecetaNavigation.idColor,
+                        codigo = x.l.idRecetaVersionNavigation.idRecetaNavigation.idColorNavigation.codigo,
+                        hexadecimal = x.l.idRecetaVersionNavigation.idRecetaNavigation.idColorNavigation.hexadecimal
+                    },
+                    idRequerimientoOrigen = x.l.idRequerimientoOrigen,
+                    oFOrigen = x.l.idRequerimientoOrigenNavigation.oF,
+                    idRecetaVersion = x.l.idRecetaVersion,
+                    codigoReceta = x.l.idRecetaVersionNavigation.idRecetaNavigation.codigo,
+                    numeroVersion = x.l.idRecetaVersionNavigation.numero,
+                    idMaterial = x.l.idRecetaVersionNavigation.idMaterial,
+                    nombreMaterial = x.l.idRecetaVersionNavigation.idMaterialNavigation.nombreMaterial,
+                    cantidadPreparada = x.l.cantidadPreparada,
+                    ubicacion = x.l.ubicacion,
+                    fechaPreparacion = x.l.fechaPreparacion,
+                    existenciaGramos = x.existencia,
+                    entregadoSinRecibirGramos = x.l.tintaEntrega.Where(e => !e.recibido).Sum(e => (decimal?)e.cantidad) ?? 0,
+                    balance = _context.vw_balanceLoteTinta
+                        .Where(b => b.idLote == x.l.idLote)
+                        .Select(b => new TintaDetalleBalanceDto
+                        {
+                            preparadoGramos = b.preparadoGramos ?? 0,
+                            entregadoGramos = b.entregadoGramos,
+                            recibidoGramos = b.recibidoGramos,
+                            devueltoGramos = b.devueltoGramos,
+                            desechoProduccionGramos = b.desechoProduccionGramos,
+                            desechoLaboratorioGramos = b.desechoLaboratorioGramos,
+                            remanenteLaboratorioGramos = b.remanenteLaboratorioGramos,
+                            consumoProduccionGramos = b.consumoProduccionGramos ?? 0
+                        })
+                        .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            return Ok(resultado);
+        }
+
         // GET api/tintaLote/get/compartibles?idColor=12&idMaterial=0200300482&preparadosDesde=2026-12-15T06:00:00&excluirRequerimiento=104
         [HttpGet("get/compartibles")]
         public async Task<ActionResult<IEnumerable<TintaLoteCompartibleDto>>> GetCompartibles(
