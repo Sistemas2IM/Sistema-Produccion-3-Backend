@@ -14,6 +14,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Catalogo
     [ApiController]
     public class materialController : ControllerBase
     {
+        private const int MinTextoBusqueda = 3;
+        private const int TopBusquedaPorDefecto = 30;
+        private const int TopBusquedaMaximo = 200;
+
         private readonly base_nuevaContext _context;
         private readonly IMapper _mapper;
 
@@ -46,6 +50,39 @@ namespace Sistema_Produccion_3_Backend.Controllers.Catalogo
             }
 
             return Ok(materialDto);
+        }
+
+        // GET api/material/get/buscar?texto=folding&top=30
+        [HttpGet("get/buscar")]
+        public async Task<ActionResult<IEnumerable<MaterialBusquedaDto>>> BuscarMaterial([FromQuery] string? texto, [FromQuery] int top = TopBusquedaPorDefecto)
+        {
+            var buscar = texto?.Trim();
+            if (string.IsNullOrEmpty(buscar) || buscar.Length < MinTextoBusqueda)
+            {
+                return BadRequest(new { mensaje = $"texto es requerido y debe tener al menos {MinTextoBusqueda} caracteres" });
+            }
+            if (top < 1 || top > TopBusquedaMaximo)
+            {
+                return BadRequest(new { mensaje = $"top debe estar entre 1 y {TopBusquedaMaximo}" });
+            }
+
+            // Coincidencia en el código o el nombre del material
+            var materiales = await _context.material
+                .AsNoTracking()
+                .Where(m => m.idMaterial.Contains(buscar) || m.nombreMaterial.Contains(buscar))
+                .OrderBy(m => m.nombreMaterial)
+                .ThenBy(m => m.idMaterial)
+                .Take(top)
+                .Select(m => new MaterialBusquedaDto
+                {
+                    idMaterial = m.idMaterial,
+                    nombreMaterial = m.nombreMaterial,
+                    tipoMaterial = m.tipoMaterial,
+                    marca = m.marca
+                })
+                .ToListAsync();
+
+            return Ok(materiales);
         }
 
         [HttpGet("get/of/{of}")]
