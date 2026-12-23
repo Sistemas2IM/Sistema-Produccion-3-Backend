@@ -90,13 +90,15 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
 
             var dto = _mapper.Map<PesajeLoteDto>(lote);
 
-            var of = await PesajeLoteHelper.ObtenerOfAsync(_context, lote);
-            var cliente = of == null
-                ? null
+            var ofs = await PesajeLoteHelper.ObtenerOfsAsync(_context, lote);
+            var clientes = ofs.Count == 0
+                ? new Dictionary<int, string?>()
                 : await _context.tarjetaOf
-                    .Where(t => t.oF == of)
-                    .Select(t => t.clienteOf)
-                    .FirstOrDefaultAsync();
+                    .AsNoTracking()
+                    .Where(t => ofs.Contains(t.oF))
+                    .GroupBy(t => t.oF)
+                    .Select(g => new { oF = g.Key, cliente = g.Select(t => t.clienteOf).FirstOrDefault() })
+                    .ToDictionaryAsync(x => x.oF, x => x.cliente);
 
             var material = string.IsNullOrWhiteSpace(lote.idMaterialSAP)
                 ? null
@@ -106,8 +108,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
                     .Select(m => new { m.nombreMaterial, m.gramaje })
                     .FirstOrDefaultAsync();
 
-            dto.of = of?.ToString();
-            dto.cliente = cliente;
+            dto.ofs = ofs
+                .Select(o => new PesajeLoteOfDto { of = o, cliente = clientes.GetValueOrDefault(o) })
+                .ToList();
+            dto.of = ofs.Count == 0 ? null : string.Join(", ", ofs);
+            dto.cliente = NullSiVacio(string.Join(", ", dto.ofs
+                .Select(o => o.cliente)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Distinct()));
             dto.materialDescripcion = lote.idSolicitudNavigation?.materialDescripcion ?? material?.nombreMaterial;
             dto.gramaje = decimal.TryParse(material?.gramaje, NumberStyles.Number, CultureInfo.InvariantCulture, out var gramaje)
                 ? gramaje
@@ -117,5 +125,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
 
             return Ok(dto);
         }
+
+        private static string? NullSiVacio(string valor) => string.IsNullOrEmpty(valor) ? null : valor;
     }
 }
