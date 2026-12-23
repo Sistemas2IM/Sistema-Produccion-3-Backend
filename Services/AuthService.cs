@@ -47,7 +47,7 @@ namespace Sistema_Produccion_3_Backend.Services
 
         public async Task<AuthResponse> RefreshTokenResponse(TokenDto refreshToken, string user)
         {
-            var refreshTokenEncontrado = _context.refreshToken.FirstOrDefault(x =>
+            var refreshTokenEncontrado = await _context.refreshToken.FirstOrDefaultAsync(x =>
                 x.token == refreshToken.Token &&
                 x.refreshToken1 == refreshToken.RefreshToken &&
                 x.user == refreshToken.User);
@@ -55,10 +55,46 @@ namespace Sistema_Produccion_3_Backend.Services
             if (refreshTokenEncontrado == null)
                 return new AuthResponse { result = false, message = "No existe refresh Token" };
 
+            // El refresh token vence si no se usa dentro de JWTSetting:diasRefreshToken desde que venció su token.
+            // Como cada renovación crea un par nuevo, el plazo se reinicia con el uso (vencimiento por inactividad).
+            if (RefreshTokenVencido(refreshTokenEncontrado.token))
+            {
+                _context.refreshToken.Remove(refreshTokenEncontrado);
+                await _context.SaveChangesAsync();
+                return new AuthResponse { result = false, message = "La sesión venció. Inicia sesión de nuevo." };
+            }
+
+            var usuarioActivo = await _context.usuario.AnyAsync(u => u.user == user && u.status == true);
+            if (!usuarioActivo)
+            {
+                _context.refreshToken.Remove(refreshTokenEncontrado);
+                await _context.SaveChangesAsync();
+                return new AuthResponse { result = false, message = "El usuario se encuentra inactivo. Contacte al administrador." };
+            }
+
             var refreshTokenCreado = GenerateRefreshToken();
             var tokenCreado = GenerateToken(user);
 
-            return await SaveTokens(user, tokenCreado, refreshTokenCreado);
+            // Rotación: el par usado se borra en el mismo SaveChanges que crea el nuevo, así no puede volver a usarse.
+            _context.refreshToken.Remove(refreshTokenEncontrado);
+            _context.refreshToken.Add(new refreshToken
+            {
+                user = user,
+                token = tokenCreado,
+                refreshToken1 = refreshTokenCreado,
+            });
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Otra petición ya usó este refresh token al mismo tiempo.
+                return new AuthResponse { result = false, message = "No existe refresh Token" };
+            }
+
+            return new AuthResponse { token = tokenCreado, refreshToken = refreshTokenCreado, result = true, message = "Oki" };
         }
 
         public async Task<RegisterResponse> RegisterUser(RegisterDto register)
@@ -165,7 +201,7 @@ namespace Sistema_Produccion_3_Backend.Services
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = claims,
-                Expires = DateTime.UtcNow.AddMinutes(1),
+                Expires = DateTime.UtcNow.AddMinutes(MinutosToken()),
                 SigningCredentials = credentialsToken
             };
 
@@ -175,6 +211,31 @@ namespace Sistema_Produccion_3_Backend.Services
             string token = tokenHandler.WriteToken(tokenConfiguration);
 
             return token;
+        }
+
+        // Duración del token en minutos (JWTSetting:minutosToken). Si no está configurada se mantiene 1 minuto, como antes.
+        private int MinutosToken()
+        {
+            var minutos = _configuration.GetValue<int?>("JWTSetting:minutosToken") ?? 1;
+            return minutos > 0 ? minutos : 1;
+        }
+
+        // Días que un refresh token sigue sirviendo después de vencer su token (JWTSetting:diasRefreshToken). Si falta, 30.
+        private int DiasRefreshToken()
+        {
+            var dias = _configuration.GetValue<int?>("JWTSetting:diasRefreshToken") ?? 30;
+            return dias > 0 ? dias : 30;
+        }
+
+        // El token guardado ya coincide con la fila de la BD, así que basta con leer su fecha de vencimiento.
+        private bool RefreshTokenVencido(string token)
+        {
+            var handler = new JwtSecurityTokenHandler();
+            if (!handler.CanReadToken(token))
+                return true;
+
+            var venceToken = handler.ReadJwtToken(token).ValidTo;
+            return venceToken.AddDays(DiasRefreshToken()) < DateTime.UtcNow;
         }
 
         private string GenerateRefreshToken()
@@ -204,6 +265,10 @@ namespace Sistema_Produccion_3_Backend.Services
                     message = "Ya existe el Token"
                 };
             }
+
+            // Limpieza: al iniciar sesión se borran los pares vencidos del usuario (cada uno tiene pocas filas).
+            var tokensUsuario = await _context.refreshToken.Where(rt => rt.user == user).ToListAsync();
+            _context.refreshToken.RemoveRange(tokensUsuario.Where(rt => RefreshTokenVencido(rt.token)));
 
             var rfToken = new refreshToken
             {

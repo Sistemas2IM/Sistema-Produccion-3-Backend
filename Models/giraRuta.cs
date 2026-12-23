@@ -107,6 +107,9 @@ public partial class giraRuta
     public virtual usuario actualizadoPorNavigation { get; set; }
 
     [InverseProperty("idGiraNavigation")]
+    public virtual ICollection<bitacoraGestion> bitacoraGestion { get; set; } = new List<bitacoraGestion>();
+
+    [InverseProperty("idGiraNavigation")]
     public virtual ICollection<bitacoraGira> bitacoraGira { get; set; } = new List<bitacoraGira>();
 
     [ForeignKey("cargadoPor")]

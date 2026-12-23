@@ -5,7 +5,7 @@
    "FilterSchemas": false,
    "IncludeConnectionString": false,
    "IrregularWords": null,
-   "MinimumProductVersion": "2.6.1777",
+   "MinimumProductVersion": "2.6.1845",
    "ModelNamespace": null,
    "OutputContextPath": null,
    "OutputPath": "Models",
@@ -56,6 +56,10 @@
       },
       {
          "Name": "[dbo].[bitacoraEvidencia]",
+         "ObjectType": 0
+      },
+      {
+         "Name": "[dbo].[bitacoraGestion]",
          "ObjectType": 0
       },
       {
@@ -815,6 +819,7 @@
    "UseInternalAccessModifiersForSprocsAndFunctions": false,
    "UseLegacyPluralizer": false,
    "UseManyToManyEntity": false,
+   "UseMaxSizeForStringInputParameters": false,
    "UseNoDefaultConstructor": false,
    "UseNoNavigations": false,
    "UseNoObjectFilter": false,

@@ -31,6 +31,8 @@ public partial class base_nuevaContext : DbContext
 
     public virtual DbSet<bitacoraCaso> bitacoraCaso { get; set; }
 
+    public virtual DbSet<bitacoraGestion> bitacoraGestion { get; set; }
+
     public virtual DbSet<bitacoraGira> bitacoraGira { get; set; }
 
     public virtual DbSet<bitacoraRequerimientoTinta> bitacoraRequerimientoTinta { get; set; }
@@ -525,6 +527,36 @@ public partial class base_nuevaContext : DbContext
                     });
         });
 
+        modelBuilder.Entity<bitacoraGestion>(entity =>
+        {
+            entity.HasKey(e => e.idEvento).HasName("PK_BITACORA_GESTION");
+
+            entity.HasIndex(e => e.idGira, "GIRA_BITACORA_GESTION_FK").HasFilter("([idGira] IS NOT NULL)");
+
+            entity.Property(e => e.fecha)
+                .HasDefaultValueSql("(getdate())")
+                .HasAnnotation("Relational:DefaultConstraintName", "DF_BITACORA_GESTION_FECHA");
+            entity.Property(e => e.usuario).UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+            entity.HasOne(d => d.estadoAnteriorNavigation).WithMany(p => p.bitacoraGestionestadoAnteriorNavigation).HasConstraintName("FK_BITACORA_GESTION_ESTADO_ANTERIOR");
+
+            entity.HasOne(d => d.estadoNuevoNavigation).WithMany(p => p.bitacoraGestionestadoNuevoNavigation).HasConstraintName("FK_BITACORA_GESTION_ESTADO_NUEVO");
+
+            entity.HasOne(d => d.idGestionNavigation).WithMany(p => p.bitacoraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_GESTION_GESTION");
+
+            entity.HasOne(d => d.idGiraNavigation).WithMany(p => p.bitacoraGestion).HasConstraintName("FK_BITACORA_GESTION_GIRA");
+
+            entity.HasOne(d => d.idTipoEventoNavigation).WithMany(p => p.bitacoraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_GESTION_TIPO_EVENTO");
+
+            entity.HasOne(d => d.usuarioNavigation).WithMany(p => p.bitacoraGestion)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_BITACORA_GESTION_USUARIO");
+        });
+
         modelBuilder.Entity<bitacoraGira>(entity =>
         {
             entity.HasKey(e => e.idEvento).HasName("PK_BITACORA_GIRA");
@@ -590,7 +622,6 @@ public partial class base_nuevaContext : DbContext
         modelBuilder.Entity<bobinasAsignadas>(entity =>
         {
             entity.HasOne(d => d.idProcesoNavigation).WithMany().HasConstraintName("PROCESO_BOBINA_FK");
-            entity.HasKey(b => new { b.idProceso, b.codigoBobina });
         });
 
         modelBuilder.Entity<cargo>(entity =>

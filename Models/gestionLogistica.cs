@@ -129,6 +129,9 @@ public partial class gestionLogistica
     public virtual usuario actualizadoPorNavigation { get; set; }
 
     [InverseProperty("idGestionNavigation")]
+    public virtual ICollection<bitacoraGestion> bitacoraGestion { get; set; } = new List<bitacoraGestion>();
+
+    [InverseProperty("idGestionNavigation")]
     public virtual ICollection<gestionEntregaPt> gestionEntregaPt { get; set; } = new List<gestionEntregaPt>();
 
     [InverseProperty("idGestionNavigation")]

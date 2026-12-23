@@ -34,13 +34,27 @@ namespace Sistema_Produccion_3_Backend.Controllers.LoginAuth
                 .ThenInclude(sm => sm.idModuloNavigation)  // Include the modules for each sub-module
                 //.ThenInclude(m => m.idMenuNavigation)   // Include the menu for each module
                 .Include(c => c.idCargoNavigation)
+                .Include(a => a.idAreaNavigation)
                 .Include(pm => pm.permisoMaquina)
+                // Una consulta por colección: en una sola, usuarios x permisos del rol x máquinas multiplicaba las filas.
+                // EF agrega la llave al ORDER BY, así que las consultas divididas coinciden aunque se repita la fecha.
+                .AsSplitQuery()
                 .ToListAsync();
 
             var usuariosDto = _mapper.Map<List<UsuarioDto>>(usuarios);
 
+            // nombreActualizadoPor: la lista ya trae a todos los usuarios, se resuelve en memoria.
+            var nombres = usuarios.ToDictionary(u => u.user, NombreCompleto, StringComparer.OrdinalIgnoreCase);
+            foreach (var dto in usuariosDto)
+            {
+                if (dto.actualizadoPor != null && nombres.TryGetValue(dto.actualizadoPor, out var nombre))
+                    dto.nombreActualizadoPor = nombre;
+            }
+
             return Ok(usuariosDto);
         }
+
+        private static string NombreCompleto(usuario u) => $"{u.nombres} {u.apellidos}".Trim();
 
         // GET: api/usuario
         [HttpGet("get/diseñadores")]
@@ -123,8 +137,16 @@ namespace Sistema_Produccion_3_Backend.Controllers.LoginAuth
                 .ThenInclude(r => r.idPermisoTipoNavigation)
                 //.ThenInclude(m => m.idMenuNavigation)
                 .Include(c => c.idCargoNavigation)
+                .Include(a => a.idAreaNavigation)
                 .Include(pm => pm.permisoMaquina)
-                .FirstOrDefaultAsync(u => u.user == user); // Filtrar por el campo "user" (string)
+                // Una consulta por colección: en una sola, permisos x permisos específicos x máquinas
+                // multiplicaba las filas (hasta ~600 mil para un administrador). Se mantiene el seguimiento
+                // porque el JSON actual depende de él: los permisoTipo cargados por permisoEspecifico
+                // también aparecen en subModulo.permisoTipoDto.
+                .AsSplitQuery()
+                .Where(u => u.user == user)
+                .OrderBy(u => u.user) // evita la advertencia de EF por First sin orden en consultas divididas
+                .FirstOrDefaultAsync(); // Filtrar por el campo "user" (string)
 
             if (usuario == null)
             {
@@ -132,6 +154,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.LoginAuth
             }
 
             var usuarioDto = _mapper.Map<UsuarioDto>(usuario);
+
+            if (!string.IsNullOrEmpty(usuario.actualizadoPor))
+            {
+                usuarioDto.nombreActualizadoPor = await _context.usuario.AsNoTracking()
+                    .Where(u => u.user == usuario.actualizadoPor)
+                    .Select(u => ((u.nombres ?? "") + " " + (u.apellidos ?? "")).Trim())
+                    .FirstOrDefaultAsync();
+            }
 
             return Ok(usuarioDto);
         }

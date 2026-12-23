@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Sistema_Produccion_3_Backend</RootNamespace>
+    <UserSecretsId>e5a4b8c5-4d35-4857-8f74-debaf991b438</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

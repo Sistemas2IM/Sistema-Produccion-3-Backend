@@ -5,6 +5,7 @@ using Sistema_Produccion_3_Backend.DTO.LoginAuth;
 using Sistema_Produccion_3_Backend.Models;
 using Sistema_Produccion_3_Backend.Services;
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 
 namespace Sistema_Produccion_3_Backend.Controllers.LoginAuth
 {
@@ -48,8 +49,12 @@ namespace Sistema_Produccion_3_Backend.Controllers.LoginAuth
             if (tokenExpiradoSupuestamente.ValidTo > DateTime.UtcNow)
                 return BadRequest(new AuthResponse { result = false, message = "Token no ha expirado" });
 
-            string idUsuario = tokenExpiradoSupuestamente.Claims.First(x =>
-                x.Type == JwtRegisteredClaimNames.Name).Value.ToString();
+            // El token guarda el usuario en ClaimTypes.NameIdentifier, que en el JWT se escribe como "nameid".
+            string? idUsuario = tokenExpiradoSupuestamente.Claims.FirstOrDefault(x =>
+                x.Type == JwtRegisteredClaimNames.NameId || x.Type == ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(idUsuario) || idUsuario != token.User)
+                return BadRequest(new AuthResponse { result = false, message = "Token no válido" });
 
             var autorizacionResponse = await _authService.RefreshTokenResponse(token, idUsuario);
 
@@ -94,8 +99,14 @@ namespace Sistema_Produccion_3_Backend.Controllers.LoginAuth
 
 
         [HttpDelete("revoke")]
-        public async Task<IActionResult> Revoke([FromBody] string id)
+        public async Task<IActionResult> Revoke([FromBody] string? id)
         {
+            // Si la petición trae un token válido (app móvil), se cierra la sesión de ese usuario y se ignora el cuerpo.
+            // Sin token se mantiene el comportamiento anterior (escritorio). Deuda: exigir el token cuando el escritorio lo envíe.
+            var usuarioToken = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(usuarioToken)) id = usuarioToken;
+            if (string.IsNullOrEmpty(id)) return BadRequest(new { message = "El usuario es obligatorio." });
+
             var usuario = await _context.refreshToken.Where(f => f.user == id).ToListAsync();
 
             if (usuario == null)

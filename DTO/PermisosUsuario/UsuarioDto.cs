@@ -37,6 +37,16 @@ namespace Sistema_Produccion_3_Backend.DTO.PermisosUsuario
 
         public string? cargo { get; set; }
 
+        // Nombres resueltos. "cargo" se mantiene por compatibilidad; nombreCargo trae el mismo valor.
+        public string? nombreRol { get; set; }
+
+        public string? nombreCargo { get; set; }
+
+        public string? nombreArea { get; set; }
+
+        /// <summary>Solo lo llenan usuario/get y usuario/get/{user}; en otros endpoints sale null.</summary>
+        public string? nombreActualizadoPor { get; set; }
+
         public List<PermisoMaquinaDto>? permisosMaquina { get; set; }
 
     }

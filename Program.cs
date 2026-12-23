@@ -15,6 +15,11 @@ using Sistema_Produccion_3_Backend.Services.Correo;
 using Sistema_Produccion_3_Backend.Services.SAP.HANA;
 using Sistema_Produccion_3_Backend.Services.RequestLock;
 using Sistema_Produccion_3_Backend.Services.Flags;
+using Sistema_Produccion_3_Backend.Services.Comun;
+using Sistema_Produccion_3_Backend.Services.Permisos;
+using Sistema_Produccion_3_Backend.Services.Anexos;
+using Sistema_Produccion_3_Backend.Filters;
+using Sistema_Produccion_3_Backend.Services.Logistica;
 using Sistema_Produccion_3_Backend.Validators.Auth;
 using Sistema_Produccion_3_Backend.Validators.ProductoTerminado;
 using Sistema_Produccion_3_Backend.Controllers.GoogleChat;
@@ -55,7 +60,7 @@ builder.Services.AddScoped<AprobacionesSapRepository>();
 builder.Services.AddScoped<ICorreoService, SmtpCorreoService>();
 builder.Services.AddHostedService<AlertasAprobacionSapService>();
 // AUTOMAPPER
-builder.Services.AddAutoMapper(cfg => cfg.AddProfile<MappingProfile>());
+builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Program).Assembly)); // MappingProfile y los perfiles por módulo
 
 // API KEY de seguridad ------------------------------------------------------------
 builder.Services.AddTransient<IApiKeyValidation, ApiKeyValidation>();
@@ -75,6 +80,17 @@ builder.Services.AddSwaggerGen(c =>
         Description = "API Key needed to access the endpoints"
     });
 
+    // Token JWT del login (Auth/login). Lo piden los endpoints con [Authorize], como los de Logística.
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        In = ParameterLocation.Header,
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Pega solo el token devuelto por Auth/login, sin la palabra Bearer."
+    });
+
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -84,6 +100,17 @@ builder.Services.AddSwaggerGen(c =>
                 {
                     Type = ReferenceType.SecurityScheme,
                     Id = "apiKey"
+                }
+            },
+            new string[] {}
+        },
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
                 }
             },
             new string[] {}
@@ -100,6 +127,27 @@ builder.Services.AddScoped<IFlagService, FlagService>();
 
 // Servicios de Autenticación de Usuarios
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+// Usuario del token, permisos por rol y anexos (base de Logística)
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IUsuarioActual, UsuarioActual>();
+builder.Services.AddScoped<IPermisoService, PermisoService>();
+builder.Services.Configure<AnexoOptions>(builder.Configuration.GetSection(AnexoOptions.Seccion));
+builder.Services.AddScoped<IAnexoService, AnexoService>();
+builder.Services.AddScoped<LogisticaExceptionFilter>();
+
+// Logística
+builder.Services.AddScoped<ICatalogoLogisticaService, CatalogoLogisticaService>();
+builder.Services.AddScoped<IVehiculoService, VehiculoService>();
+builder.Services.AddScoped<IGestionLogisticaService, GestionLogisticaService>();
+builder.Services.AddScoped<IGiraRutaService, GiraRutaService>();
+builder.Services.AddScoped<IGiraMotoristaService, GiraMotoristaService>();
+builder.Services.AddScoped<IPorteriaService, PorteriaService>();
+builder.Services.AddScoped<IAccionesMotoristaService, AccionesMotoristaService>();
+builder.Services.AddScoped<ILiquidacionGiraService, LiquidacionGiraService>();
+builder.Services.AddScoped<IIncidenciaGiraService, IncidenciaGiraService>();
+builder.Services.AddScoped<DocumentoSapLogisticaRepository>();
+builder.Services.AddScoped<IDocumentoSapLogisticaService, DocumentoSapLogisticaService>();
 
 // Configuración de comportamiento de errores de validación
 builder.Services.Configure<ApiBehaviorOptions>(options =>

@@ -76,6 +76,9 @@ public partial class usuario
     public virtual ICollection<bitacoraCaso> bitacoraCaso { get; set; } = new List<bitacoraCaso>();
 
     [InverseProperty("usuarioNavigation")]
+    public virtual ICollection<bitacoraGestion> bitacoraGestion { get; set; } = new List<bitacoraGestion>();
+
+    [InverseProperty("usuarioNavigation")]
     public virtual ICollection<bitacoraGira> bitacoraGira { get; set; } = new List<bitacoraGira>();
 
     [InverseProperty("usuarioNavigation")]

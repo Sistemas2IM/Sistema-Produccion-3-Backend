@@ -29,6 +29,12 @@ public partial class estadosReporte
     public virtual ICollection<bitacoraCaso> bitacoraCasoestadoNuevoNavigation { get; set; } = new List<bitacoraCaso>();
 
     [InverseProperty("estadoAnteriorNavigation")]
+    public virtual ICollection<bitacoraGestion> bitacoraGestionestadoAnteriorNavigation { get; set; } = new List<bitacoraGestion>();
+
+    [InverseProperty("estadoNuevoNavigation")]
+    public virtual ICollection<bitacoraGestion> bitacoraGestionestadoNuevoNavigation { get; set; } = new List<bitacoraGestion>();
+
+    [InverseProperty("estadoAnteriorNavigation")]
     public virtual ICollection<bitacoraGira> bitacoraGiraestadoAnteriorNavigation { get; set; } = new List<bitacoraGira>();
 
     [InverseProperty("estadoNuevoNavigation")]

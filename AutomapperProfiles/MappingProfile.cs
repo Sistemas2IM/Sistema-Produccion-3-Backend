@@ -741,6 +741,10 @@ namespace Sistema_Produccion_3_Backend.AutomapperProfiles
             CreateMap<usuario, UsuarioDto>()
                 .ForMember(dest => dest.rol, opt => opt.MapFrom(src => src.idRolNavigation))
                 .ForMember(dest => dest.cargo, opt => opt.MapFrom(src => src.idCargoNavigation.nombreCargo))
+                .ForMember(dest => dest.nombreRol, opt => opt.MapFrom(src => src.idRolNavigation.nombreRol))
+                .ForMember(dest => dest.nombreCargo, opt => opt.MapFrom(src => src.idCargoNavigation.nombreCargo))
+                .ForMember(dest => dest.nombreArea, opt => opt.MapFrom(src => src.idAreaNavigation.nombreArea))
+                .ForMember(dest => dest.nombreActualizadoPor, opt => opt.Ignore()) // lo asigna el controlador
                 .ForMember(dest => dest.permisosMaquina, opt => opt.MapFrom(src => src.permisoMaquina))
                 .ReverseMap();
 
