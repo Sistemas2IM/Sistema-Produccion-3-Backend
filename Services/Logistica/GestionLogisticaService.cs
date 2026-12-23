@@ -62,10 +62,14 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
             return lista;
         }
 
-        public async Task<List<GestionLogisticaListaDto>> ListarPendientesAsync(CancellationToken ct)
+        public async Task<List<GestionLogisticaListaDto>> ListarPendientesAsync(string usuario, CancellationToken ct)
         {
+            var todas = await _permisos.TieneAccesoAsync(usuario, SubModuloLogistica.GirasRuta, AccionPermiso.Leer, ct);
+            if (!todas && !await _permisos.TieneAccesoAsync(usuario, SubModuloLogistica.Traslados, AccionPermiso.Leer, ct))
+                throw new LogisticaProhibidoException("No tienes permiso para esta acción.");
+
             var lista = await _context.gestionLogistica.AsNoTracking()
-                .Where(g => g.idEstado == EstadoGestion.Pendiente && g.modalidadSalida == ValoresGestion.SalidaGira
+                .Where(g => (todas || g.idTipoGestion == TipoGestion.Traslado) && g.idEstado == EstadoGestion.Pendiente && g.modalidadSalida == ValoresGestion.SalidaGira
                             && !g.cancelado && !g.archivado)
                 .OrderByDescending(g => g.idGestion)
                 .Select(Proyeccion<GestionLogisticaListaDto>())
@@ -274,6 +278,14 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
 
         public async Task ActualizarAsync(int idGestion, UpdateGestionLogisticaDto dto, string usuario, CancellationToken ct)
         {
+            // Siempre se bloquea primero la gira y después la gestión, como en GiraRutaService.
+            await using var tx = await _context.Database.BeginTransactionAsync(ct);
+            var idGira = await GiraPorSalirAsync(idGestion, ct);
+            var gira = idGira is null ? null : await _context.BloquearGiraAsync(idGira.Value, ct);
+            await _context.gestionLogistica
+                .FromSqlInterpolated($"SELECT * FROM dbo.gestionLogistica WITH (UPDLOCK, ROWLOCK) WHERE idGestion = {idGestion}")
+                .AsNoTracking().Select(g => g.idGestion).ToListAsync(ct);
+
             var entidad = await _context.gestionLogistica
                 .Include(g => g.horarioGestion)
                 .Include(g => g.gestionEntregaPt)
@@ -289,6 +301,9 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
                 p.idGestion == idGestion && EstadosGiraEnCurso.Contains(p.idGiraNavigation.idEstado), ct);
             if (enCurso)
                 throw new LogisticaReglaException("La gestión está en una gira en ruta o ya cerrada y no se puede editar.");
+            if (await GiraPorSalirAsync(idGestion, ct) != idGira)
+                throw new LogisticaConflictoException("La gestión acaba de cambiar de gira. Actualiza e intenta de nuevo.");
+            var bloqueosAntes = await BloqueosAsync(gira, ct);
 
             // Pasar a captura manual pide el permiso; si ya era manual, no.
             // El saldo de una entrega parcial comparte el documento con la original: solo se revisa si lo cambian.
@@ -315,7 +330,29 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
                     entidad.gestionEntregaPt.Add(new gestionEntregaPt { idEntregaPt = e.idEntregaPt, cantidad = e.cantidad });
             }
 
-            await _context.SaveChangesAsync(ct); // un solo SaveChanges: gestión, horario y entregas van juntos
+            await _context.SaveChangesAsync(ct);
+
+            // Solo cuentan los bloqueos que trae este cambio: uno anterior no impide corregir, por ejemplo, el teléfono.
+            var bloqueos = (await BloqueosAsync(gira, ct)).Except(bloqueosAntes).ToList();
+            if (bloqueos.Count > 0) // sin commit: la transacción se revierte
+                throw new LogisticaBloqueosException($"La gestión está en la gira {idGira}, ya asignada, y el cambio tiene bloqueos.", bloqueos);
+            await tx.CommitAsync(ct);
+        }
+
+        /// <summary>Gira en Borrador o Asignada que lleva la gestión. null si no va en ninguna.</summary>
+        private Task<int?> GiraPorSalirAsync(int idGestion, CancellationToken ct) =>
+            _context.giraGestion
+                .Where(p => p.idGestion == idGestion && p.idGestionNavigation.idEstado == EstadoGestion.Asignada
+                            && (p.idGiraNavigation.idEstado == EstadoGira.Borrador || p.idGiraNavigation.idEstado == EstadoGira.Asignada))
+                .Select(p => (int?)p.idGira)
+                .FirstOrDefaultAsync(ct);
+
+        /// <summary>Vacía si no hay gira o está en Borrador: esa se valida al confirmarla.</summary>
+        private async Task<List<string>> BloqueosAsync(giraRuta? gira, CancellationToken ct)
+        {
+            if (gira?.idEstado != EstadoGira.Asignada) return new List<string>();
+            var (resultado, _) = await _context.ValidarGiraAsync(gira, await ListarDeGiraAsync(gira.idGira, ct), ct);
+            return resultado.Bloqueos;
         }
 
         public async Task CancelarAsync(int idGestion, CancelarGestionDto dto, string usuario, CancellationToken ct)

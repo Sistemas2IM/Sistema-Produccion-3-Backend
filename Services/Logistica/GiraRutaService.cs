@@ -10,8 +10,6 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
 {
     public class GiraRutaService : IGiraRutaService
     {
-        private const string ParametroDuracion = "duracionTrasladoMin";
-
         private readonly base_nuevaContext _context;
         private readonly IGestionLogisticaService _gestiones;
         private readonly IPermisoService _permisos;
@@ -251,6 +249,9 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
 
         public async Task<int> CrearAsync(AddGiraRutaDto dto, string usuario, CancellationToken ct)
         {
+            var ids = dto.idsGestion ?? new List<int>();
+            await ExigirPuedeCrearAsync(ids, usuario, ct);
+
             var ahora = DateTime.Now;
             var gira = new giraRuta
             {
@@ -269,7 +270,6 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
             Registrar(gira.idGira, EventoBitacoraLogistica.Creacion, usuario, ahora, "Gira creada en Borrador",
                 nuevo: EstadoGira.Borrador);
 
-            var ids = dto.idsGestion ?? new List<int>();
             await AgregarGestionesAsync(gira.idGira, ids, usuario, ahora, ct);
             for (var i = 0; i < ids.Count; i++)
                 _context.giraGestion.Add(NuevaParada(gira.idGira, ids[i], i + 1, usuario, ahora));
@@ -393,6 +393,21 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
 
         // ---------------------------------------------------------------- Reglas
 
+        /// <summary>
+        /// Con Agregar en Giras de ruta se crea cualquier gira. Con Agregar y planificar en Traslados, solo giras
+        /// formadas por traslados entre bodegas.
+        /// </summary>
+        private async Task ExigirPuedeCrearAsync(List<int> idsGestion, string usuario, CancellationToken ct)
+        {
+            if (await _permisos.TieneAccesoAsync(usuario, SubModuloLogistica.GirasRuta, AccionPermiso.Agregar, ct)) return;
+            if (!await _permisos.TieneAccesoAsync(usuario, SubModuloLogistica.Traslados, AccionPermiso.Agregar, ct)
+                || !await _permisos.TienePermisoEspecificoAsync(usuario, SubModuloLogistica.Traslados, PermisoLogistica.Planificar, ct))
+                throw new LogisticaProhibidoException("No tienes permiso para esta acción.");
+            if (idsGestion.Count == 0 || await _context.gestionLogistica.AnyAsync(g =>
+                    idsGestion.Contains(g.idGestion) && g.idTipoGestion != TipoGestion.Traslado, ct))
+                throw new LogisticaProhibidoException("Desde Traslados solo puedes crear giras con traslados entre bodegas.");
+        }
+
         private async Task RevalidarSiAsignadaAsync(giraRuta gira, CancellationToken ct)
         {
             if (gira.idEstado != EstadoGira.Asignada) return;
@@ -402,24 +417,8 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
         }
 
         /// <summary>Valida con lo que ya está guardado en la transacción.</summary>
-        private async Task<(ResultadoGira resultado, int duracion)> ValidarAsync(giraRuta gira, CancellationToken ct)
-        {
-            var vehiculo = await _context.vehiculo.AsNoTracking().FirstAsync(v => v.idVehiculo == gira.idVehiculo, ct);
-            var gestiones = await _gestiones.ListarDeGiraAsync(gira.idGira, ct);
-            var restriccion = await _context.restriccionCirculacion.AsNoTracking()
-                .Where(r => r.activo)
-                .Select(r => new FranjaRestringida(r.diaSemana, r.horaInicio, r.horaFin))
-                .ToListAsync(ct);
-            var valor = await _context.parametroLogistica.AsNoTracking()
-                .Where(p => p.clave == ParametroDuracion).Select(p => p.valor).FirstOrDefaultAsync(ct);
-            var duracion = decimal.TryParse(valor, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? (int)n : 0;
-
-            var resultado = ReglasGira.Validar(
-                new GiraAValidar(gira.fechaGira, gira.horaSalida, gira.horaRetorno, gira.fondoCajaChica, gira.idVehiculo,
-                    vehiculo.codigo, vehiculo.capacidadKg, vehiculo.restringido, gestiones),
-                restriccion, duracion);
-            return (resultado, duracion);
-        }
+        private async Task<(ResultadoGira resultado, int duracion)> ValidarAsync(giraRuta gira, CancellationToken ct) =>
+            await _context.ValidarGiraAsync(gira, await _gestiones.ListarDeGiraAsync(gira.idGira, ct), ct);
 
         /// <summary>Otras giras ya confirmadas del mismo día que usan al motorista o el vehículo a la misma hora.</summary>
         private async Task<List<string>> AvisosDeCruceAsync(giraRuta gira, int duracion, CancellationToken ct)

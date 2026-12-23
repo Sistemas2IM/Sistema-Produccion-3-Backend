@@ -39,8 +39,11 @@ namespace Sistema_Produccion_3_Backend.Controllers.Logistica
             return gira is null ? NotFound(new { message = "La gira no existe." }) : Ok(gira);
         }
 
+        /// <summary>
+        /// Agregar en Giras de ruta, o Agregar y planificar en Traslados si todas las gestiones son traslados.
+        /// El permiso se revisa en el servicio porque depende de las gestiones.
+        /// </summary>
         [HttpPost("post")]
-        [RequierePermiso(SubModuloLogistica.GirasRuta, AccionPermiso.Agregar)]
         public async Task<ActionResult<GiraCreateResponseDTO>> Post(AddGiraRutaDto dto, CancellationToken ct)
         {
             var id = await _servicio.CrearAsync(dto, _usuario.Requerido(), ct);

@@ -100,6 +100,7 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
         public const int Compra = 3;
         public const int Tramite = 4;
         public const int Mantenimiento = 5;
+        public const int Traslado = 6;
     }
 
     /// <summary>subtipoGestionLogistica con reglas propias.</summary>

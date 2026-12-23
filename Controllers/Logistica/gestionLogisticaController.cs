@@ -25,11 +25,13 @@ namespace Sistema_Produccion_3_Backend.Controllers.Logistica
         public async Task<ActionResult<List<GestionLogisticaListaDto>>> Get([FromQuery] FiltroGestionesDto filtro, CancellationToken ct) =>
             Ok(await _servicio.ListarAsync(filtro, ct));
 
-        /// <summary>Gestiones pendientes para armar giras (pantalla de Giras de ruta).</summary>
+        /// <summary>
+        /// Gestiones pendientes para armar giras. Lectura de Giras de ruta: todas. Solo lectura de Traslados: los traslados.
+        /// El permiso se revisa en el servicio.
+        /// </summary>
         [HttpGet("get/pendientes")]
-        [RequierePermiso(SubModuloLogistica.GirasRuta)]
         public async Task<ActionResult<List<GestionLogisticaListaDto>>> GetPendientes(CancellationToken ct) =>
-            Ok(await _servicio.ListarPendientesAsync(ct));
+            Ok(await _servicio.ListarPendientesAsync(_usuario.Requerido(), ct));
 
         [HttpGet("get/{id:int}")]
         [RequierePermiso(SubModuloLogistica.Gestiones)]
