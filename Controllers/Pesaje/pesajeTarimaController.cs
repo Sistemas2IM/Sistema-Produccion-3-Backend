@@ -16,6 +16,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
 
         private static readonly string[] TiposUnidad = { "Tarima", "Bobina", "Paquete" };
         private static readonly string[] EstadosTransferenciaPesable = { "Pendiente", "Parcial" };
+        // Mismos valores que el CHECK pesajeTarima_estado_CK
+        private static readonly string[] EstadosTarima = { "Pesada", "Entregada", "Confirmada", "Con diferencia" };
 
         private const string EstadoEntregada = "Entregada";
 
@@ -227,6 +229,54 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
             {
                 idTransferencia = transferencia.idTransferencia,
                 mensaje = "Pesaje finalizado"
+            });
+        }
+
+        // PUT api/pesaje/transferencias/5/tarimas
+        [HttpPut("transferencias/{idTransferencia}/tarimas")]
+        public async Task<ActionResult<PesajeTarimasActualizadasDto>> PutTarimas(int idTransferencia, UpdatePesajeTarimasDto dto)
+        {
+            if (dto.estado == null && dto.reimpresiones == null)
+            {
+                return BadRequest(new { mensaje = "Debe enviar estado o reimpresiones" });
+            }
+
+            string? estado = null;
+            if (dto.estado != null)
+            {
+                estado = EstadosTarima.FirstOrDefault(e => string.Equals(e, dto.estado.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (estado == null)
+                {
+                    return BadRequest(new { mensaje = $"estado debe ser {string.Join(", ", EstadosTarima)}" });
+                }
+            }
+            if (dto.reimpresiones < 0)
+            {
+                return BadRequest(new { mensaje = "reimpresiones no puede ser negativo" });
+            }
+
+            if (!await _context.transferenciaProceso.AnyAsync(t => t.idTransferencia == idTransferencia))
+            {
+                return NotFound(new { mensaje = $"No se encontró la transferencia con el id {idTransferencia}" });
+            }
+
+            var reimpresiones = dto.reimpresiones;
+            var filas = await _context.pesajeTarima
+                .Where(p => p.idTransferencia == idTransferencia && !p.cancelado)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.estado, p => estado ?? p.estado)
+                    .SetProperty(p => p.reimpresiones, p => reimpresiones ?? p.reimpresiones));
+
+            if (filas == 0)
+            {
+                return NotFound(new { mensaje = $"La transferencia {idTransferencia} no tiene tarimas" });
+            }
+
+            return Ok(new PesajeTarimasActualizadasDto
+            {
+                idTransferencia = idTransferencia,
+                tarimasActualizadas = filas,
+                mensaje = "Tarimas actualizadas"
             });
         }
 
