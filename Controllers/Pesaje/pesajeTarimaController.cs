@@ -236,6 +236,10 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
         [HttpPut("transferencias/{idTransferencia}/tarimas")]
         public async Task<ActionResult<PesajeTarimasActualizadasDto>> PutTarimas(int idTransferencia, UpdatePesajeTarimasDto dto)
         {
+            if (dto.idPesaje == null)
+            {
+                return BadRequest(new { mensaje = "idPesaje es obligatorio" });
+            }
             if (dto.estado == null && dto.reimpresiones == null)
             {
                 return BadRequest(new { mensaje = "Debe enviar estado o reimpresiones" });
@@ -260,21 +264,33 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
                 return NotFound(new { mensaje = $"No se encontró la transferencia con el id {idTransferencia}" });
             }
 
+            int idPesaje = dto.idPesaje.Value;
             var reimpresiones = dto.reimpresiones;
             var filas = await _context.pesajeTarima
-                .Where(p => p.idTransferencia == idTransferencia && !p.cancelado)
+                .Where(p => p.idPesaje == idPesaje && p.idTransferencia == idTransferencia && !p.cancelado)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.estado, p => estado ?? p.estado)
                     .SetProperty(p => p.reimpresiones, p => reimpresiones ?? p.reimpresiones));
 
             if (filas == 0)
             {
-                return NotFound(new { mensaje = $"La transferencia {idTransferencia} no tiene tarimas" });
+                var tarima = await _context.pesajeTarima.AsNoTracking()
+                    .Where(p => p.idPesaje == idPesaje)
+                    .Select(p => new { p.idTransferencia, p.cancelado })
+                    .FirstOrDefaultAsync();
+
+                if (tarima == null || tarima.idTransferencia != idTransferencia)
+                {
+                    return NotFound(new { mensaje = $"La tarima {idPesaje} no pertenece a la transferencia {idTransferencia}" });
+                }
+
+                return Conflict(new { mensaje = "La tarima está cancelada" });
             }
 
             return Ok(new PesajeTarimasActualizadasDto
             {
                 idTransferencia = idTransferencia,
+                idPesaje = idPesaje,
                 tarimasActualizadas = filas,
                 mensaje = "Tarimas actualizadas"
             });
