@@ -75,38 +75,27 @@ namespace Sistema_Produccion_3_Backend.Controllers.Flags.FlagDocumento
             }
         }
 
-        // PUT api/<flagDocumentoController>/5
+        // PUT api/<flagDocumentoController>/put/5/desactivar
         [HttpPut("put/{id}/desactivar")]
         public async Task<IActionResult> PutFlagDocumento(int id, UpdateFlagDocumentoDto updateFlagDocumentoDto)
         {
-            var flagDocumento = await _context.flagDocumento.FindAsync(id);
-            if (flagDocumento == null)
-            {
-                return NotFound();
-            }
-            // Map the updated properties from the DTO to the entity
-            _mapper.Map(updateFlagDocumentoDto, flagDocumento);
             try
             {
-                await _context.SaveChangesAsync();
+                await _flagService.DesactivarManualAsync(id, updateFlagDocumentoDto);
+                return NoContent();
             }
-            catch (DbUpdateConcurrencyException)
+            catch (FlagValidationException ex)
             {
-                if (!FlagDocumentoExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
+                return BadRequest(new { message = ex.Message });
             }
-            return NoContent();
-        }
-
-        private bool FlagDocumentoExists(int id)
-        {
-            return _context.flagDocumento.Any(e => e.idFlagDocumento == id);
+            catch (FlagNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (FlagConflictException ex)
+            {
+                return Conflict(new { message = ex.Message });
+            }
         }
 
     }
