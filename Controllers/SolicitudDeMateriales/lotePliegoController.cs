@@ -35,9 +35,12 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
         }
 
         // GET: api/<lotePliegoController>
-        [HttpGet("get/codBobina/{codBobina}")]
+        // Catch-all ({**}) + UrlDecode porque hay lotes con "/" (ej. 121/24-006)
+        [HttpGet("get/codBobina/{**codBobina}")]
         public async Task<ActionResult<IEnumerable<lotePliegoDto>>> GetSolicitudCodBobina(string codBobina)
         {
+            codBobina = System.Net.WebUtility.UrlDecode(codBobina);
+
             var lotePliego = await _context.lotePliego
                 .Where(b => b.codigoBobinaSAP == codBobina)
                 .Include(um => um.unidadMedidaNavigation)

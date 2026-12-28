@@ -58,10 +58,11 @@ namespace Sistema_Produccion_3_Backend.Controllers.SolicitudDeMateriales
         }
 
         // GET: buscador de campos de vale + idSolicitudMaterial
-        [HttpGet("buscar/{termino}")]
+        // Catch-all ({**}) + UrlDecode porque hay lotes con "/" (ej. 121/24-006)
+        [HttpGet("buscar/{**termino}")]
         public async Task<ActionResult<IEnumerable<ValeBobinaDto>>> BuscarValeBobinaGlobal(string termino)
         {
-            termino = termino.Trim();
+            termino = System.Net.WebUtility.UrlDecode(termino).Trim();
 
             var terminosBusqueda = termino.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                                           .Where(t => t.Length > 1)

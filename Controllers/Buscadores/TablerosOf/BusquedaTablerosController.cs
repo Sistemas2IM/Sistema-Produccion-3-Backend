@@ -25,10 +25,11 @@ namespace Sistema_Produccion_3_Backend.Controllers.Buscadores.TablerosOf
         }
 
         // GET: api/buscarGlobal/{termino}
-        [HttpGet("buscarGlobal/{termino}")]
+        // Catch-all ({**}) + UrlDecode porque hay lotes con "/" (ej. 121/24-006)
+        [HttpGet("buscarGlobal/{**termino}")]
         public async Task<ActionResult<object>> BuscarGlobal(string termino)
         {
-            termino = termino.Trim();
+            termino = System.Net.WebUtility.UrlDecode(termino).Trim();
 
             // 1. INTELIGENCIA DE BÚSQUEDA: Separar en palabras
             // Ignoramos palabras de 1 sola letra para no saturar la base de datos (ej. "y", "a", "o")

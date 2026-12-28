@@ -12,7 +12,8 @@ namespace TuNamespace.Controllers // Asegúrate de ajustar el namespace
     public class LoteInfoController : ControllerBase
     {
         // GET: api/loteinfo/get/LOTE12345
-        [HttpGet("get/{distNumber}")]
+        // Catch-all ({**}) + UrlDecode porque hay lotes con "/" (ej. 121/24-006)
+        [HttpGet("get/{**distNumber}")]
         public IActionResult GetInfoPorLote(string distNumber)
         {
             try
