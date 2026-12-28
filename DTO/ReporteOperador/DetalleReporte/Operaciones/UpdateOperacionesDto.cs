@@ -9,5 +9,7 @@
         public string? tipoOperacion { get; set; }
 
         public string prefijo { get; set; }
+
+        public bool? activa { get; set; }
     }
 }

@@ -51,7 +51,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.ListaDeOperaciones.ListaMaqui
         {
             var listMaquinas = await _context.listaMaquina
                 .Include(lm => lm.idListaNavigation)
-                    .ThenInclude(lo => lo.listaItem)
+                    .ThenInclude(lo => lo.listaItem.Where(li => li.idOperacionNavigation.activa != false))
                         .ThenInclude(li => li.idOperacionNavigation)
                 .Where(lm => lm.idMaquina == id)
                 .ToListAsync();

@@ -28,7 +28,9 @@ namespace Sistema_Produccion_3_Backend.Controllers.ReporteOperador.Operaciones
         [HttpGet("get")]
         public async Task<ActionResult<IEnumerable<OperacionesDto>>> Getoperaciones()
         {
-            var operacion = await _context.operaciones.ToListAsync();
+            var operacion = await _context.operaciones
+                .Where(o => o.activa != false)
+                .ToListAsync();
             var operacionDto = _mapper.Map<List<OperacionesDto>>(operacion);
 
             return Ok(operacionDto);
@@ -38,7 +40,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.ReporteOperador.Operaciones
         [HttpGet("get/{id}")]
         public async Task<ActionResult<OperacionesDto>> Getoperaciones(int id)
         {
-            var operaciones = await _context.operaciones.FindAsync(id);
+            var operaciones = await _context.operaciones
+                .FirstOrDefaultAsync(o => o.idOperacion == id && o.activa != false);
             var operacionDto = _mapper.Map<OperacionesDto>(operaciones);
 
             if (operaciones == null)

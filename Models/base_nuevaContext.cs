@@ -1952,6 +1952,7 @@ public partial class base_nuevaContext : DbContext
         {
             entity.HasKey(e => e.idOperacion).HasName("PK_OPERACIONES");
 
+            entity.Property(e => e.activa).HasDefaultValue(true);
             entity.Property(e => e.nombreOperacion).UseCollation("SQL_Latin1_General_CP1_CI_AS");
             entity.Property(e => e.prefijo).UseCollation("SQL_Latin1_General_CP1_CI_AS");
             entity.Property(e => e.sumativa).HasDefaultValue(false);

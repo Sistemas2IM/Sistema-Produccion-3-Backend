@@ -30,6 +30,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.ListaDeOperaciones.ListaItem
         {             
             var listaItems = await _context.listaItem
                 .Include(o => o.idOperacionNavigation)
+                .Where(li => li.idOperacionNavigation.activa != false)
                 .ToListAsync();
             var listaItemDto = _mapper.Map<List<listaItemDto>>(listaItems);
 
@@ -42,7 +43,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.ListaDeOperaciones.ListaItem
         {
             var listaItem = await _context.listaItem
                 .Include(o => o.idOperacionNavigation)
-                .FirstOrDefaultAsync(li => li.idListaItem == id);
+                .FirstOrDefaultAsync(li => li.idListaItem == id && li.idOperacionNavigation.activa != false);
             var listaItemDto = _mapper.Map<listaItemDto>(listaItem);
             if (listaItemDto == null)
             {

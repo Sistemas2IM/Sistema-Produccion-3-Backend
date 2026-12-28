@@ -27,6 +27,8 @@ public partial class operaciones
 
     public bool? sumativa { get; set; }
 
+    public bool? activa { get; set; }
+
     [InverseProperty("idOperacionNavigation")]
     public virtual ICollection<detalleReporte> detalleReporte { get; set; } = new List<detalleReporte>();
 

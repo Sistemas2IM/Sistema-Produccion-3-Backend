@@ -26,7 +26,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.ListaDeOperaciones
         public async Task<ActionResult<IEnumerable<listaDeOperacionesDto>>> GetListaDeOperaciones()
         {
             var listaDeOperaciones = await _context.listaDeOperaciones
-                .Include(lo => lo.listaItem)
+                .Include(lo => lo.listaItem.Where(li => li.idOperacionNavigation.activa != false))
                 .ThenInclude(o => o.idOperacionNavigation)
                 .ToListAsync();
             var listaDeOperacionesDto = _mapper.Map<List<listaDeOperacionesDto>>(listaDeOperaciones);
@@ -39,7 +39,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.ListaDeOperaciones
         public async Task<ActionResult<listaDeOperacionesDto>> GetListaDeOperaciones(int id)
         {
             var listaDeOperaciones = await _context.listaDeOperaciones
-                .Include(lo => lo.listaItem)
+                .Include(lo => lo.listaItem.Where(li => li.idOperacionNavigation.activa != false))
                 .ThenInclude(o => o.idOperacionNavigation)
                 .FirstOrDefaultAsync(lo => lo.idLista == id);
             var listaDeOperacionesDto = _mapper.Map<listaDeOperacionesDto>(listaDeOperaciones);
