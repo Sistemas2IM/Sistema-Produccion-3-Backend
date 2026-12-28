@@ -10,10 +10,9 @@ namespace Sistema_Produccion_3_Backend.DTO.Flags.FlagDocumento
 
         public string? registradoPor { get; set; }
 
-        // Ignorado por el servidor: se registra con la fecha/hora del servidor
         public DateTime? fechaRegistro { get; set; }
 
-        // Ignorados por el servidor: una flag manual no es propagada y su evento es MANUAL
+        // Ignorados por el servidor: una flag manual no es propagada
         public int? idFlagOrigen { get; set; }
 
         public int? idFlagRaiz { get; set; }
