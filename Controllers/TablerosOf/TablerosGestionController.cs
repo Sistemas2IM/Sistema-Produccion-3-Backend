@@ -1,10 +1,12 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Sistema_Produccion_3_Backend.DTO.Flags.FlagDocumento;
 using Sistema_Produccion_3_Backend.DTO.ProcesoOf;
 using Sistema_Produccion_3_Backend.DTO.Tableros;
 using Sistema_Produccion_3_Backend.DTO.TarjetasOF;
 using Sistema_Produccion_3_Backend.Models;
+using Sistema_Produccion_3_Backend.Services.Flags;
 
 namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
 {
@@ -14,11 +16,13 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
     {
         private readonly base_nuevaContext _context;
         private readonly IMapper _mapper;
+        private readonly IFlagService _flagService;
 
-        public TablerosGestionController(base_nuevaContext context, IMapper mapper)
+        public TablerosGestionController(base_nuevaContext context, IMapper mapper, IFlagService flagService)
         {
             _context = context;
             _mapper = mapper;
+            _flagService = flagService;
         }
 
         // GET: api/procesoOf FLEXOGRAFIA
@@ -517,6 +521,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
 
                 var tarjetas = await query.ToListAsync();
                 var tarjetasDto = _mapper.Map<List<TarjetaOfDto>>(tarjetas);
+                await AsignarFlagsAsync(tarjetasDto);
 
                 return Ok(tarjetasDto);
             }
@@ -634,12 +639,25 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
                 // === Obtener resultado y retornar ===
                 var tarjetas = await query.OrderBy(p => p.posicion).ToListAsync();
                 var tarjetasDto = _mapper.Map<List<TarjetaOfDto>>(tarjetas);
+                await AsignarFlagsAsync(tarjetasDto);
 
                 return Ok(tarjetasDto);
             }
             catch (Exception ex)
             {
                 return StatusCode(500, $"Error interno del servidor: {ex.Message}");
+            }
+        }
+
+        // Flags activas de cada tarjeta (una sola consulta para toda la lista)
+        private async Task AsignarFlagsAsync(List<TarjetaOfDto> tarjetas)
+        {
+            var flagsDict = await _flagService.ObtenerActivasAsync((int)TiposDocumento.TarjetaOf, tarjetas.Select(t => t.oF).ToList());
+            foreach (var dto in tarjetas)
+            {
+                dto.flagDocumentoDTO = flagsDict.TryGetValue(dto.oF, out var flags)
+                    ? flags
+                    : new List<FlagDocumentoDto>();
             }
         }
 

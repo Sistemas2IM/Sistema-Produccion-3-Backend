@@ -136,6 +136,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
 
             // 2. Mapeamos a tu DTO
             var tarjetaOfDto = _mapper.Map<List<TarjetaOfDto>>(tarjetasOrdenadas);
+            await AsignarFlagsAsync(tarjetaOfDto);
 
             // 3. 🚀 CONSOLIDACIÓN POR oV SIMPLIFICADA
             var consolidadasOV = tarjetaOfDto
@@ -182,6 +183,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
 
             // 2. Mapeamos a tu DTO
             var tarjetaOfDto = _mapper.Map<List<TarjetaOfDto>>(tarjetasOrdenadas);
+            await AsignarFlagsAsync(tarjetaOfDto);
 
             // 3. 🚀 CONSOLIDACIÓN POR oV SIMPLIFICADA
             var consolidadasOV = tarjetaOfDto
@@ -253,6 +255,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
                     .ToListAsync();
 
                 var tarjetaOfDto = _mapper.Map<List<TarjetaOfDto>>(tarjetasOrdenadas);
+                await AsignarFlagsAsync(tarjetaOfDto);
 
                 // 3. Consolidación por oV (misma estructura que get/ov-consolidadas); sin resultados => []
                 var consolidadasOV = tarjetaOfDto
@@ -362,6 +365,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
                 .ToListAsync();
 
             var tarjetaOfDto = _mapper.Map<List<TarjetaOfDto>>(tarjetasOrdenadas);
+            await AsignarFlagsAsync(tarjetaOfDto);
 
             return Ok(tarjetaOfDto);
         }
@@ -477,8 +481,21 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
             var tarjetaOf = await query
                 .ToListAsync();
             var tarjetaOfDto = _mapper.Map<List<TarjetaOfDto>>(tarjetaOf);
+            await AsignarFlagsAsync(tarjetaOfDto);
 
             return Ok(tarjetaOfDto);
+        }
+
+        // Flags activas de cada tarjeta (una sola consulta para toda la lista)
+        private async Task AsignarFlagsAsync(List<TarjetaOfDto> tarjetas)
+        {
+            var flagsDict = await _flagService.ObtenerActivasAsync((int)TiposDocumento.TarjetaOf, tarjetas.Select(t => t.oF).ToList());
+            foreach (var dto in tarjetas)
+            {
+                dto.flagDocumentoDTO = flagsDict.TryGetValue(dto.oF, out var flags)
+                    ? flags
+                    : new List<FlagDocumentoDto>();
+            }
         }
 
         [HttpGet("get/sugerencias")]
@@ -1092,6 +1109,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.TablerosOf
                 .ToListAsync();
 
             var tarjetaOfDto = _mapper.Map<List<TarjetaOfDto>>(tarjetaOf);
+            await AsignarFlagsAsync(tarjetaOfDto);
 
             return Ok(tarjetaOfDto);
         }
