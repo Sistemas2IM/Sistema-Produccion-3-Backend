@@ -1705,10 +1705,14 @@ namespace Sistema_Produccion_3_Backend.AutomapperProfiles
             CreateMap<flagDocumento, FlagDocumentoDto>()
                 .ForMember(dest => dest.codigo, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.codigo : null))
                 .ForMember(dest => dest.nombre, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.nombre : null))
+                .ForMember(dest => dest.descripcion, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.descripcion : null))
+                .ForMember(dest => dest.requiereTexto, opt => opt.MapFrom(src => src.idFlagNavigation != null && src.idFlagNavigation.requiereTexto))
                 .ForMember(dest => dest.color, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.color : null))
                 .ForMember(dest => dest.efecto, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.efecto : null))
                 .ForMember(dest => dest.icono, opt => opt.MapFrom(src => src.idFlagNavigation != null ? src.idFlagNavigation.icono : null))
-                .ForMember(dest => dest.puedeQuitarse, opt => opt.MapFrom(src => src.idFlagNavigation != null && src.idFlagNavigation.permiteQuitarManual))
+                .ForMember(dest => dest.permiteQuitarManual,opt => opt.MapFrom(src => src.idFlagNavigation != null && src.idFlagNavigation.permiteQuitarManual))
+                .ForMember(dest => dest.nombreRegistradoPor, opt => opt.MapFrom(src => src.registradoPorNavigation != null ? src.registradoPorNavigation.nombres + " " + src.registradoPorNavigation.apellidos : null))
+                .ForMember(dest => dest.nombreRemovidoPor, opt => opt.MapFrom(src => src.removidoPorNavigation != null ? src.removidoPorNavigation.nombres + " " + src.removidoPorNavigation.apellidos : null))
                 .ReverseMap();
             CreateMap<UpdateFlagDocumentoDto, flagDocumento>()
                 .ForAllMembers(opts => opts.Condition((src, dest, srcMember) => srcMember != null));

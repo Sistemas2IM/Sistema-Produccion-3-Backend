@@ -14,13 +14,17 @@ namespace Sistema_Produccion_3_Backend.DTO.Flags.FlagDocumento
 
         public string? nombre { get; set; }
 
+        public string? descripcion { get; set; }
+
+        public bool requiereTexto { get; set; }
+
         public string? color { get; set; }
 
         public string? efecto { get; set; }
 
         public string? icono { get; set; }
 
-        public bool puedeQuitarse { get; set; }
+        public bool permiteQuitarManual { get; set; }
 
         public int? tipoDocumento { get; set; }
 
@@ -38,6 +42,8 @@ namespace Sistema_Produccion_3_Backend.DTO.Flags.FlagDocumento
 
         public string? registradoPor { get; set; }
 
+        public string? nombreRegistradoPor { get; set; }
+
         public DateTime fechaRegistro { get; set; }
 
         public DateTime? fechaRemocion { get; set; }
@@ -45,6 +51,8 @@ namespace Sistema_Produccion_3_Backend.DTO.Flags.FlagDocumento
         public string? eventoRemocion { get; set; }
 
         public string? removidoPor { get; set; }
+
+        public string? nombreRemovidoPor { get; set; }
 
         public string? motivoRemocion { get; set; }
     }

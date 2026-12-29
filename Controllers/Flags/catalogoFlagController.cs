@@ -15,6 +15,9 @@ namespace Sistema_Produccion_3_Backend.Controllers.Flags
         private readonly base_nuevaContext _context;
         private readonly IMapper _mapper;
 
+        // Solo las flags que el usuario puede asignar (CK_CATALOGOFLAG_MODO)
+        private const string ModoManual = "MANUAL";
+
         public catalogoFlagController(base_nuevaContext context, IMapper mapper)
         {
             _context = context;
@@ -29,7 +32,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Flags
             var flags = await _context.tableroFlag
                 .AsNoTracking()
                 .Where(tf => tf.idTablero == idTablero
-                          && tf.idFlagNavigation.activo == true)
+                          && tf.idFlagNavigation.activo == true
+                          && tf.idFlagNavigation.modoAsignacion == ModoManual)
                 .OrderBy(tf => tf.orden)
                 .Select(tf => tf.idFlagNavigation)
                 .ToListAsync();
@@ -45,7 +49,8 @@ namespace Sistema_Produccion_3_Backend.Controllers.Flags
             var flags = await _context.flagTipoDocumento
                 .AsNoTracking()
                 .Where(ftd => ftd.tipoDocumento == tipoDocumento
-                           && ftd.idFlagNavigation.activo == true)
+                           && ftd.idFlagNavigation.activo == true
+                           && ftd.idFlagNavigation.modoAsignacion == ModoManual)
                 .OrderBy(ftd => ftd.orden)
                 .Select(ftd => ftd.idFlagNavigation)
                 .ToListAsync();

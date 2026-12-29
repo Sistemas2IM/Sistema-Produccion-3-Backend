@@ -11,6 +11,9 @@ namespace Sistema_Produccion_3_Backend.Services.Flags
         private readonly base_nuevaContext _context;
         private readonly IMapper _mapper;
 
+        // Valor de eventoRegistro / eventoRemocion para acciones hechas por un usuario
+        private const string EventoManual = "MANUAL";
+
         public FlagService(base_nuevaContext context, IMapper mapper)
         {
             _context = context;
@@ -29,6 +32,7 @@ namespace Sistema_Produccion_3_Backend.Services.Flags
 
             var flagsEntidades = await _context.flagDocumento
                 .Include(f => f.idFlagNavigation)
+                .Include(f => f.registradoPorNavigation)
                 .Where(f => f.tipoDocumento == tipoDocumento &&
                             idsDocumento.Contains(f.idDocumento) &&
                             f.activa == true)
@@ -145,9 +149,14 @@ namespace Sistema_Produccion_3_Backend.Services.Flags
 
             // Usuario que registra (FK a usuario)
             string? registradoPor = string.IsNullOrWhiteSpace(dto.registradoPor) ? null : dto.registradoPor.Trim();
-            if (registradoPor != null && !await _context.usuario.AnyAsync(u => u.user == registradoPor))
+            usuario? usuarioRegistra = null;
+            if (registradoPor != null)
             {
-                throw new FlagValidationException($"El usuario '{registradoPor}' no existe.");
+                usuarioRegistra = await _context.usuario.FirstOrDefaultAsync(u => u.user == registradoPor);
+                if (usuarioRegistra == null)
+                {
+                    throw new FlagValidationException($"El usuario '{registradoPor}' no existe.");
+                }
             }
 
             // 8. No existe la misma flag activa en el documento
@@ -170,11 +179,11 @@ namespace Sistema_Produccion_3_Backend.Services.Flags
                 idFlag = idFlag,
                 texto = texto,
                 registradoPor = registradoPor,
-                fechaRegistro = dto.fechaRegistro ?? DateTime.Now,
+                fechaRegistro = DateTime.Now,
                 activa = true,
                 idFlagOrigen = null,
                 idFlagRaiz = null,
-                eventoRegistro = null
+                eventoRegistro = EventoManual
             };
 
             _context.flagDocumento.Add(nuevoRegistro);
@@ -190,11 +199,75 @@ namespace Sistema_Produccion_3_Backend.Services.Flags
             }
 
             nuevoRegistro.idFlagNavigation = flagCatalogo;
+            nuevoRegistro.registradoPorNavigation = usuarioRegistra;
             return _mapper.Map<FlagDocumentoDto>(nuevoRegistro);
         }
 
         // --------------------------------------------------------------------------------
-        // 3. AUXILIARES
+        // 3. DESACTIVAR MANUAL ASYNC
+        // --------------------------------------------------------------------------------
+        public async Task<FlagDocumentoDto> DesactivarManualAsync(int idFlagDocumento, UpdateFlagDocumentoDto dto)
+        {
+            var flagDoc = await _context.flagDocumento
+                .Include(f => f.idFlagNavigation)
+                .Include(f => f.registradoPorNavigation)
+                .FirstOrDefaultAsync(f => f.idFlagDocumento == idFlagDocumento);
+
+            if (flagDoc == null)
+            {
+                throw new FlagNotFoundException($"No existe la flag de documento con ID {idFlagDocumento}.");
+            }
+
+            var flagCatalogo = flagDoc.idFlagNavigation;
+
+            // 1. Ya fue removida
+            if (!flagDoc.activa)
+            {
+                throw new FlagConflictException($"La flag '{flagCatalogo.nombre}' ya fue removida de este documento.");
+            }
+
+            // 2. La flag se puede quitar manualmente
+            if (!flagCatalogo.permiteQuitarManual)
+            {
+                throw new FlagValidationException($"La flag '{flagCatalogo.nombre}' no se puede quitar manualmente.");
+            }
+
+            // 3. Motivo obligatorio solo en flags que bloquean
+            string? motivo = string.IsNullOrWhiteSpace(dto?.motivoRemocion) ? null : dto.motivoRemocion.Trim();
+            bool esBloqueante = string.Equals(flagCatalogo.efecto?.Trim(), "BLOQUEA", StringComparison.OrdinalIgnoreCase);
+
+            if (esBloqueante && motivo == null)
+            {
+                throw new FlagValidationException("El motivo es obligatorio para retirar esta flag.");
+            }
+
+            // Usuario que remueve (FK a usuario)
+            string? removidoPor = string.IsNullOrWhiteSpace(dto?.removidoPor) ? null : dto.removidoPor.Trim();
+            usuario? usuarioRemueve = null;
+            if (removidoPor != null)
+            {
+                usuarioRemueve = await _context.usuario.FirstOrDefaultAsync(u => u.user == removidoPor);
+                if (usuarioRemueve == null)
+                {
+                    throw new FlagValidationException($"El usuario '{removidoPor}' no existe.");
+                }
+            }
+
+            // Campos de remoción controlados por el servidor
+            flagDoc.activa = false;
+            flagDoc.fechaRemocion = DateTime.Now;
+            flagDoc.eventoRemocion = EventoManual;
+            flagDoc.removidoPor = removidoPor;
+            flagDoc.removidoPorNavigation = usuarioRemueve;
+            flagDoc.motivoRemocion = motivo;
+
+            await _context.SaveChangesAsync();
+
+            return _mapper.Map<FlagDocumentoDto>(flagDoc);
+        }
+
+        // --------------------------------------------------------------------------------
+        // 4. AUXILIARES
         // --------------------------------------------------------------------------------
         private int ObtenerPesoAccion(string accion)
         {
