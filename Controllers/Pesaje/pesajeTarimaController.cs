@@ -67,13 +67,15 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
                 return BadRequest(new { mensaje = "pesoNeto debe ser mayor a 0" });
             }
 
-            if (dto.idTipoTara.HasValue)
+            // null o 0 = sin tipo de tara
+            int? idTipoTara = dto.idTipoTara == 0 ? null : dto.idTipoTara;
+            if (idTipoTara.HasValue)
             {
                 var taraActiva = await _context.catalogoTara
-                    .AnyAsync(t => t.idTipoTara == dto.idTipoTara.Value && t.activo);
+                    .AnyAsync(t => t.idTipoTara == idTipoTara.Value && t.activo);
                 if (!taraActiva)
                 {
-                    return BadRequest(new { mensaje = $"El tipo de tara {dto.idTipoTara} no existe o está inactivo" });
+                    return BadRequest(new { mensaje = $"El tipo de tara {idTipoTara} no existe o está inactivo" });
                 }
             }
 
@@ -115,7 +117,7 @@ namespace Sistema_Produccion_3_Backend.Controllers.Pesaje
                 pesoBruto = dto.pesoBruto,
                 tara = dto.tara,
                 pesoNeto = dto.pesoNeto,
-                idTipoTara = dto.idTipoTara,
+                idTipoTara = idTipoTara,
                 manual = dto.manual,
                 gramaje = dto.gramaje,
                 conteoEstimado = dto.conteoEstimado,
