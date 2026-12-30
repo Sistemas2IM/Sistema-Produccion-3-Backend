@@ -119,7 +119,9 @@ namespace Sistema_Produccion_3_Backend.Services.Logistica
                 {
                     idEntregaPt = e.idEntregaPt,
                     oF = e.idEntregaPtNavigation.of,
-                    producto = e.idEntregaPtNavigation.nombreAlternoArticulo ?? e.idEntregaPtNavigation.ofNavigation.productoOf,
+                    // Las dos columnas tienen intercalación distinta y SQL Server no las combina sin igualarlas
+                    producto = e.idEntregaPtNavigation.nombreAlternoArticulo
+                        ?? EF.Functions.Collate(e.idEntregaPtNavigation.ofNavigation.productoOf, "Modern_Spanish_CI_AS"),
                     cantidad = e.cantidad
                 })
                 .ToListAsync(ct);
