@@ -791,6 +791,10 @@
          "ObjectType": 1
       },
       {
+         "Name": "[dbo].[ResumenConsumo]",
+         "ObjectType": 1
+      },
+      {
          "Name": "[dbo].[ResumenOf]",
          "ObjectType": 1
       },

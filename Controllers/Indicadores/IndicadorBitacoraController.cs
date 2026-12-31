@@ -94,5 +94,25 @@ namespace Sistema_Produccion_3_Backend.Controllers.Indicadores
                 return BadRequest(ex.Message);
             }
         }
+
+        // Consumo de material por proceso (por ahora solo prensas de Flexo). Una fila de Corrida y otra de Ajuste;
+        // el frontend totaliza. Sin consumo => lista vacía.
+        [HttpGet("resumenConsumo/{numOf}")]
+        [ProducesResponseType(typeof(List<ResumenConsumoResult>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> GetResumenConsumo(
+        [FromRoute] int numOf,
+        CancellationToken cancellationToken)
+        {
+            try
+            {
+                var result = await _contextSP.ResumenConsumoAsync(numOf, cancellationToken: cancellationToken);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
     }
 }
